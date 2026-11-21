@@ -6,7 +6,7 @@ Orkestrasyon şefi skill'i kullanılırken Claude Code alt ajanlarını canlı g
 - **Bağımlılık yok:** Sunucu yalnız Python 3.12 stdlib. Arayüz Vanilla HTML/CSS/ES modules, Canvas 2D; npm, framework, CDN yok. Yazı tipi `web/vendor/inter` (OFL).
 - **Sözleşme:** `docs/sozlesme.md` sunucu ↔ arayüz tek kaynağıdır; değişiklik iki tarafı ve testleri aynı işte günceller.
 - **Gizlilik:** Sunucu yalnız `127.0.0.1`'e bağlanır. Claude Code dosyalarına yalnız okur, asla yazmaz. Testlerde gerçek transcript kullanılmaz; sentetik fixture üretilir.
-- **Performans:** Boşta CPU ~%0. Sahne etkinlikte 30 fps, 8 sn sessizlikte 2 fps, pencere gizliyken çizim yok; `prefers-reduced-motion` statik.
+- **Performans:** Boşta CPU ~%0. Sahne çalışan ajan ya da süren animasyon varken her ekran yenilemesinde (vsync) çizer; hiçbir şey hareket etmiyorsa ve pencere gizliyken çizim yok; `prefers-reduced-motion` statik. Sabit aralıklı fps kısma (eski 30/2 fps) takılmaya yol açtı, geri getirme.
 - **Hook:** `hook_skill.py` stdout'a ve stderr'e hiçbir şey yazmaz, her durumda exit 0. Aksi Claude'un bağlamına girer.
 
 ## Komutlar (Windows)

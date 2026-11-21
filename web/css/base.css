@@ -99,6 +99,7 @@ button {
 [data-model="haiku"] { --m: var(--c-haiku); }
 [data-model="fable"] { --m: var(--c-fable); }
 [data-model="diger"] { --m: var(--c-diger); }
+[data-model="sef"] { --m: var(--c-cekirdek); }
 
 /* Yerleşim */
 .uygulama {

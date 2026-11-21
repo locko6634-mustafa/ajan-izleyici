@@ -76,15 +76,19 @@
       </header>
       <div class="panel__govde ince-kaydirma">
         <dl class="panel__bilgi" id="panel-bilgi"></dl>
-        <section class="panel__bolum">
+        <section class="panel__bolum" id="panel-bolum-ajanlar" hidden>
+          <h3 class="panel__bolum-baslik">Ajanlar</h3>
+          <ul class="sef-ajanlar" id="panel-ajanlar"></ul>
+        </section>
+        <section class="panel__bolum" data-ajan-bolumu>
           <h3 class="panel__bolum-baslik">Verilen görev</h3>
           <p class="panel__brief" id="panel-brief"></p>
         </section>
-        <section class="panel__bolum">
+        <section class="panel__bolum" data-ajan-bolumu>
           <h3 class="panel__bolum-baslik">Sonuç raporu</h3>
           <p class="panel__sonuc" id="panel-sonuc"></p>
         </section>
-        <section class="panel__bolum">
+        <section class="panel__bolum" data-ajan-bolumu>
           <h3 class="panel__bolum-baslik">Adımlar <span class="panel__sayi" id="panel-adim-sayi"></span></h3>
           <p class="panel__not" id="panel-adim-not" hidden></p>
           <ol class="adimlar" id="panel-adimlar" reversed></ol>

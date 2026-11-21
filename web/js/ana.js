@@ -1,11 +1,11 @@
 // Giriş noktası: veri akışını modüllere dağıtır
 
 import { oturumAl, olaylariDinle } from "./api.js";
-import { durum, seciliOturum, oturumTokenToplami, calisanSayisi, durumGecisi } from "./durum.js";
+import { durum, SEF_ID, seciliOturum, oturumTokenToplami, calisanSayisi, durumGecisi } from "./durum.js";
 import { listeKur, listeGuncelle, listeSecimi } from "./liste.js";
 import { kartlarKur, kartlariKur, kartGuncelleYaDaEkle, kartAdim, sureleriYenile, kartSecimi, kartDugmesi } from "./kartlar.js";
 import { sahneKur, sahneAjanlar, sahneAjan, sahneAtim, sahneSecimi } from "./sahne.js";
-import { panelKur, panelAc, panelAjan, panelAdim, panelSureYenile, panelAcikAjan, panelKapat } from "./panel.js";
+import { panelKur, panelAc, panelSefAc, panelSefGuncelle, panelAjan, panelAdim, panelSureYenile, panelAcikAjan, panelKapat } from "./panel.js";
 import { bildirimKur, ajanBildir } from "./bildirim.js";
 import { tokenKisa, tokenTam, yaz, goreli, zamanMs } from "./bicim.js";
 
@@ -115,7 +115,14 @@ async function oturumYukle() {
   }
 }
 
+function sefSec(acan) {
+  kartSecimi(null);
+  sahneSecimi(SEF_ID);
+  panelSefAc(seciliOturum(), [...durum.ajanlar.values()], acan, (id) => ajanSec(id, kartDugmesi(id)));
+}
+
 function ajanSec(id, acan) {
+  if (id === SEF_ID) return sefSec(acan);
   const a = durum.ajanlar.get(id);
   if (!a) return;
   kartSecimi(id);
@@ -163,6 +170,7 @@ function ajanGeldi(ajan) {
   kartGuncelleYaDaEkle(ajan);
   sahneAjan(ajan);
   panelAjan(ajan);
+  panelSefGuncelle(seciliOturum(), [...durum.ajanlar.values()]);
   ustGuncelle();
   bosDurumGuncelle();
   sureSayaciniAyarla();

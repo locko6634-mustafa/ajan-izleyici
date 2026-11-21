@@ -1,11 +1,13 @@
 // Yörünge sahnesi (Canvas 2D)
 // Şef ortada çekirdek; çalışan ajanlar iç yörüngede, bitenler dış yörüngede.
-// Kare hızı: etkinlikte en çok 30 fps, 8 sn sessizlikte 2 fps, sekme gizliyken çizim yok,
+// Kare hızı: çalışan ajan ya da süren animasyon varken ekran yenilemesiyle (vsync),
+// hiçbir şey hareket etmiyorsa çizim yok (yalnız olayda tek kare), sekme gizliyken çizim yok,
 // prefers-reduced-motion'da yalnız veri değişince tek statik kare.
 
-const AKTIF_ARALIK = 1000 / 30;
-const BOSTA_ARALIK = 500;
-const SESSIZLIK_MS = 8000;
+import { SEF_ID } from "./durum.js";
+
+const SEF_YARICAP = 44; // şefe tıklama/halka yarıçapı (px)
+const toplamGezegen = () => gezegenler.size;
 const ATIM_MS = 900;
 const GECIS_MS = 1600;
 const EGIM = 0.36; // yörünge elipsinin dikey oranı (perspektif)
@@ -32,9 +34,9 @@ let yanipSonen = [];
 let icDonus = 0;
 let disDonus = 0;
 let sonKare = 0;
-let sonEtkinlik = -Infinity;
-let zamanlayici = 0;
 let rafId = 0;
+let dongu = false; // önceki kare bir sonrakini istedi mi
+let sonCalisan = 0;
 let azHareket = false;
 let kareSayaci = 0;
 let olcumBaslangic = 0;
@@ -236,7 +238,8 @@ function gezegenYaz(ajan, simdi) {
 // ---------- çizim ----------
 
 function ciz(simdi) {
-  const dt = sonKare ? Math.min(1, (simdi - sonKare) / 1000) : 0;
+  // döngü durmuşken çizilen tek karede dönüş ilerlemez (gezegenler sıçramaz)
+  const dt = dongu && sonKare ? Math.min(0.1, (simdi - sonKare) / 1000) : 0;
   sonKare = simdi;
   if (!azHareket) {
     icDonus += (dt * Math.PI * 2) / IC_TUR_SN;
@@ -384,6 +387,7 @@ function ciz(simdi) {
   }
 
   for (const g of liste) if (g.parlama > 0.01) animasyon = true;
+  sonCalisan = calisan;
 
   kareSayaci += 1;
   if (simdi - olcumBaslangic >= 1000) {
@@ -432,6 +436,13 @@ function gezegenCiz(g, dt) {
 /** Çekirdeğin altında "Şef" ve ajan sayısı; ajan yoksa "Ajan bekleniyor" */
 function sefEtiketi(cx, cy, calisan, toplam) {
   ctx.globalCompositeOperation = "source-over";
+  if (seciliId === SEF_ID || uzerindeId === SEF_ID) {
+    ctx.strokeStyle = "rgba(255,255,255,0.45)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(cx, cy, SEF_YARICAP, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
   const y = cy + 40;
@@ -462,51 +473,27 @@ function cekirdekCiz(cx, cy, sn, calisan) {
 
 // ---------- zamanlama ----------
 
-function aralik(simdi, animasyon) {
-  if (animasyon) return AKTIF_ARALIK;
-  return simdi - sonEtkinlik < SESSIZLIK_MS ? AKTIF_ARALIK : BOSTA_ARALIK;
-}
-
-let sonAnimasyon = false;
+// Çalışan ajan ya da süren geçiş/atım varken her ekran yenilemesinde (vsync) çizilir:
+// sabit aralıklı kısma kare süresini düzensizleştirip takılma yaratıyordu.
+// Hiçbir şey hareket etmiyorsa döngü tamamen durur; yalnız olayda tek kare çizilir.
 
 function kare(simdi) {
   rafId = 0;
-  sonAnimasyon = ciz(simdi);
-  planla();
-}
-
-function planla() {
-  if (zamanlayici || rafId || document.hidden || azHareket || !ctx) return;
-  const simdi = performance.now();
-  const bekle = Math.max(0, aralik(simdi, sonAnimasyon) - (simdi - sonKare) - 2);
-  zamanlayici = setTimeout(() => {
-    zamanlayici = 0;
-    rafId = requestAnimationFrame(kare);
-  }, bekle);
+  const animasyon = ciz(simdi);
+  dongu = !azHareket && !document.hidden && (animasyon || sonCalisan > 0);
+  if (dongu) rafId = requestAnimationFrame(kare);
 }
 
 function durdur() {
-  clearTimeout(zamanlayici);
-  zamanlayici = 0;
   if (rafId) cancelAnimationFrame(rafId);
   rafId = 0;
+  dongu = false;
 }
 
-/** Bir sonraki kareyi iste. hemen: bekleyen uzun (2 fps) zamanlayıcıyı iptal edip öne al. */
-function istek(hemen = false) {
+/** Bir sonraki kareyi iste; döngü duruyorsa yeniden başlatır. */
+function istek() {
   if (!ctx || document.hidden) return;
-  if (azHareket) {
-    if (!rafId) rafId = requestAnimationFrame((t) => {
-      rafId = 0;
-      ciz(t);
-    });
-    return;
-  }
-  if (hemen && zamanlayici) {
-    clearTimeout(zamanlayici);
-    zamanlayici = 0;
-  }
-  planla();
+  if (!rafId) rafId = requestAnimationFrame(kare);
 }
 
 // ---------- dışa açık API ----------
@@ -584,6 +571,10 @@ function isabet(e) {
       enIyi = g.id;
     }
   }
+  if (!enIyi && toplamGezegen() > 0) {
+    const { cx, cy } = geometri();
+    if (Math.hypot(cx - x, cy - y) <= SEF_YARICAP) enIyi = SEF_ID;
+  }
   return enIyi;
 }
 
@@ -602,7 +593,7 @@ export function sahneAjan(ajan) {
   const simdi = performance.now();
   gezegenYaz(ajan, simdi);
   yerlesimiYenile();
-  sonEtkinlik = simdi;
+
   etiketGuncelle();
   istek(true);
 }
@@ -611,7 +602,7 @@ export function sahneAjan(ajan) {
 export function sahneAtim(ajanId) {
   const g = gezegenler.get(ajanId);
   const simdi = performance.now();
-  sonEtkinlik = simdi;
+
   if (g && g.durum === "calisiyor" && !azHareket && g.atimlar.length < 4) g.atimlar.push(simdi);
   istek(true);
 }

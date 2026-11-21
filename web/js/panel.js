@@ -1,8 +1,9 @@
 // Detay paneli: yerel <dialog>, ESC ile kapanır, kapanınca odak açan öğeye döner
 
 import { ajanAl } from "./api.js";
+import { SEF_ID } from "./durum.js";
 import {
-  adimParcalari, tokenTam, sure, ajanSuresi, modelAdi, DURUM_METIN, saat, tarihSaat, yaz, ozellik, ogeOlustur,
+  adimParcalari, tokenTam, tokenKisa, sure, ajanSuresi, modelAdi, DURUM_METIN, saat, tarihSaat, yaz, ozellik, ogeOlustur,
 } from "./bicim.js";
 
 const ADIM_SINIRI = 300; // DOM'da tutulan en çok adım
@@ -30,6 +31,8 @@ export function panelKur(dialog, onKapan) {
     adimlar: $("panel-adimlar"),
     token: $("panel-token"),
     kapat: $("panel-kapat"),
+    ajanlarBolum: $("panel-bolum-ajanlar"),
+    ajanlar: $("panel-ajanlar"),
   };
   el.kapat.addEventListener("click", () => dlg.close());
   // Arka plana (dialog kutusunun dışına) tıklayınca kapan
@@ -136,10 +139,87 @@ function adimlariKur(adimlar) {
   adimSayisiYaz();
 }
 
+// ---------- şef (oturum) özeti ----------
+
+function modAyarla(sef) {
+  dlg.dataset.sef = sef ? "true" : "false";
+  el.ajanlarBolum.hidden = !sef;
+  for (const b of dlg.querySelectorAll("[data-ajan-bolumu]")) b.hidden = sef;
+}
+
+function sefYaz(oturum, ajanlar) {
+  const calisan = ajanlar.filter((a) => a.durum === "calisiyor").length;
+  ozellik(dlg, "data-model", "sef");
+  yaz(el.model, "Şef");
+  yaz(el.baslik, oturum?.baslik || "Orkestrasyon");
+  yaz(el.durum, calisan > 0 ? `${calisan} / ${ajanlar.length} ajan çalışıyor` : `${ajanlar.length} ajan, hepsi tamamlandı`);
+  ozellik(el.durum, "data-durum", calisan > 0 ? "calisiyor" : "bitti");
+
+  const satirlar = [
+    ["Proje", oturum?.proje || "Bilinmiyor"],
+    ["Başladı", tarihSaat(oturum?.baslangic)],
+    ["Son etkinlik", tarihSaat(oturum?.sonEtkinlik)],
+    ["Ajan sayısı", String(ajanlar.length)],
+  ];
+  const bilgi = document.createDocumentFragment();
+  for (const [k, v] of satirlar) bilgi.append(ogeOlustur("dt", null, k), ogeOlustur("dd", null, v));
+  el.bilgi.replaceChildren(bilgi);
+
+  const liste = document.createDocumentFragment();
+  for (const a of ajanlar) {
+    const li = ogeOlustur("li");
+    const b = ogeOlustur("button", "sef-ajan");
+    b.type = "button";
+    b.dataset.model = a.model || "diger";
+    b.dataset.durum = a.durum;
+    const ust = ogeOlustur("span", "sef-ajan__ust");
+    ust.append(
+      ogeOlustur("span", "sef-ajan__model", modelAdi(a.model, a.modelTam)),
+      ogeOlustur("span", "sef-ajan__durum", DURUM_METIN[a.durum] || a.durum),
+    );
+    const alt = ogeOlustur("span", "sef-ajan__alt");
+    alt.append(
+      ogeOlustur("span", "sef-ajan__ad", a.aciklama || a.tur || "Adsız görev"),
+      ogeOlustur("span", "sef-ajan__token", `${tokenKisa(a.token?.toplam)} token`),
+    );
+    b.append(ust, alt);
+    b.addEventListener("click", () => sefAjanSec(a.id));
+    li.append(b);
+    liste.append(li);
+  }
+  el.ajanlar.replaceChildren(liste);
+
+  const t = { girdi: 0, cikti: 0, onbellekOkuma: 0, onbellekYazma: 0, toplam: 0 };
+  for (const a of ajanlar) for (const k of Object.keys(t)) t[k] += a.token?.[k] || 0;
+  tokenYaz(t);
+}
+
+let sefAjanSec = () => {};
+
+/** Şefe tıklanınca oturum özetini ve ajan listesini açar. */
+export function panelSefAc(oturum, ajanlar, acanOge, onAjanSec) {
+  istekKontrol?.abort();
+  acan = acanOge || document.activeElement;
+  sefAjanSec = onAjanSec;
+  acik = { sef: true, id: SEF_ID, oturum };
+  modAyarla(true);
+  sefYaz(oturum, ajanlar);
+  if (!dlg.open) dlg.showModal();
+  el.kapat.focus();
+}
+
+/** Şef paneli açıkken ajan ya da oturum değişince yeniden çizer. */
+export function panelSefGuncelle(oturum, ajanlar) {
+  if (!acik?.sef) return;
+  acik.oturum = oturum || acik.oturum;
+  sefYaz(acik.oturum, ajanlar);
+}
+
 /** Ajan detayını açar; önce eldeki özetle çizer, sonra tam veriyi yükler. */
 export async function panelAc(sid, ajan, acanOge) {
-  acan = acanOge || document.activeElement;
+  acan = acik?.sef ? acan : acanOge || document.activeElement;
   acik = { sid, id: ajan.id, ajan, adimSayisi: 0 };
+  modAyarla(false);
   ustYaz(ajan);
   bilgiYaz(ajan);
   tokenYaz(ajan.token);
@@ -175,7 +255,7 @@ async function detayYukle() {
 
 /** `ajan` olayı: açık ajan güncellendiyse başlık, bilgi ve token yenilenir */
 export function panelAjan(ajan) {
-  if (!acik || acik.id !== ajan.id) return;
+  if (!acik || acik.sef || acik.id !== ajan.id) return;
   const oncekiDurum = acik.ajan.durum;
   acik.ajan = { ...acik.ajan, ...ajan };
   ustYaz(acik.ajan);
@@ -195,7 +275,7 @@ export function panelAdim(ajanId, adim) {
 }
 
 export function panelSureYenile() {
-  if (acik && acik.ajan.durum === "calisiyor") durumYaz(acik.ajan);
+  if (acik && !acik.sef && acik.ajan.durum === "calisiyor") durumYaz(acik.ajan);
 }
 
 export function panelKapat() {

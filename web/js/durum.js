@@ -1,5 +1,8 @@
 // Uygulamanın tek durum kaynağı
 
+/** Şef (oturum özeti) seçimi için ajan kimliği yerine kullanılan özel kimlik */
+export const SEF_ID = "__sef__";
+
 export const durum = {
   /** Son gelen Oturum[] */
   oturumlar: [],
