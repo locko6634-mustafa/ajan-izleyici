@@ -1,0 +1,15 @@
+# Ajan İzleyici
+
+Orkestrasyon şefi skill'i kullanılırken Claude Code alt ajanlarını canlı gösteren yerel panel. Claude'a token maliyeti yok: veri diskteki Claude Code dosyalarından okunur, tek hook yalnız uygulamayı açar.
+
+- **Dil:** Kod tanımlayıcıları, arayüz metinleri ve dokümanlar Türkçe.
+- **Bağımlılık yok:** Sunucu yalnız Python 3.12 stdlib. Arayüz Vanilla HTML/CSS/ES modules, Canvas 2D; npm, framework, CDN yok. Yazı tipi `web/vendor/inter` (OFL).
+- **Sözleşme:** `docs/sozlesme.md` sunucu ↔ arayüz tek kaynağıdır; değişiklik iki tarafı ve testleri aynı işte günceller.
+- **Gizlilik:** Sunucu yalnız `127.0.0.1`'e bağlanır. Claude Code dosyalarına yalnız okur, asla yazmaz. Testlerde gerçek transcript kullanılmaz; sentetik fixture üretilir.
+- **Performans:** Boşta CPU ~%0. Sahne etkinlikte 30 fps, 8 sn sessizlikte 2 fps, pencere gizliyken çizim yok; `prefers-reduced-motion` statik.
+- **Hook:** `hook_skill.py` stdout'a ve stderr'e hiçbir şey yazmaz, her durumda exit 0. Aksi Claude'un bağlamına girer.
+
+## Komutlar (Windows)
+- Test: `py -3 -m unittest discover -s tests -v`
+- Sunucu: `py -3 sunucu.py` (pencere açmadan: `--pencere-yok`; örnek canlı veri: `--demo`)
+- Hook kaydı: `~/.claude/settings.json` → `PreToolUse`, matcher `Skill`, `async: true`, komut `pythonw <repo>/hook_skill.py`.

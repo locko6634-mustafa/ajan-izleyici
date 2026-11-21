@@ -1,0 +1,53 @@
+/* Uygulama içi bildirim */
+.toastlar {
+  position: fixed;
+  right: var(--sp-5);
+  bottom: var(--sp-5);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--sp-2);
+  pointer-events: none;
+}
+
+.toast {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr);
+  column-gap: var(--sp-3);
+  width: min(340px, calc(100vw - 2 * var(--sp-5)));
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--c-glass-strong);
+  border: 1px solid var(--c-glass-line);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-cam);
+  backdrop-filter: var(--blur-cam);
+  -webkit-backdrop-filter: var(--blur-cam);
+}
+
+.toast::before {
+  content: "";
+  grid-row: span 2;
+  align-self: start;
+  width: 8px;
+  height: 8px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--m);
+  box-shadow: 0 0 8px var(--m);
+}
+
+.toast[data-durum="hata"]::before {
+  background: var(--c-hata);
+  box-shadow: 0 0 8px var(--c-hata);
+}
+
+.toast__baslik {
+  font-size: var(--fs-base);
+  font-weight: var(--fw-medium);
+}
+
+.toast__govde {
+  font-size: var(--fs-sm);
+  color: var(--c-text-3);
+}

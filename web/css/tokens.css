@@ -1,0 +1,114 @@
+/* Yerel Inter (değişken ağırlık): latin + latin-ext (Türkçe glifler) */
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("../vendor/inter/inter-latin-ext-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("../vendor/inter/inter-latin-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  color-scheme: dark;
+
+  /* Zemin ve yüzeyler (Vault Galaksi ailesi) */
+  --c-bg: #000;
+  --c-glass: rgb(19 19 21 / 0.82);
+  --c-glass-strong: rgb(19 19 21 / 0.94);
+  --c-glass-line: rgb(255 255 255 / 0.075);
+  --c-card: rgb(22 22 24 / 0.72);
+  --c-cam-isik: rgb(255 255 255 / 0.035);
+  --c-ic-kenar: rgb(255 255 255 / 0.085);
+  --c-card-hover: rgb(28 28 31 / 0.9);
+  --c-card-line: rgb(255 255 255 / 0.06);
+  --c-card-line-hover: rgb(255 255 255 / 0.18);
+  --c-line: rgb(255 255 255 / 0.07);
+  --c-line-soft: rgb(255 255 255 / 0.045);
+  --c-row-hover: rgb(255 255 255 / 0.045);
+  --c-row-active: rgb(255 255 255 / 0.075);
+  --c-scroll: rgb(255 255 255 / 0.11);
+  --c-backdrop: rgb(0 0 0 / 0.35);
+
+  /* Metin */
+  --c-text-1: #f2f2f2;
+  --c-text-2: #c9c9c9;
+  --c-text-3: #9a9a9c;
+  --c-text-4: #6c6c6e;
+  --c-text-5: #555557;
+
+  /* Model ve durum renkleri */
+  --c-opus: #a368f2;
+  --c-sonnet: #2f89ff;
+  --c-haiku: #22df8f;
+  --c-fable: #ff7a24;
+  --c-diger: #8a8a8e;
+  --c-hata: #ff5d6c;
+  --c-bitti: #9a9a9c;
+  --c-cekirdek: #e4e3c6;
+
+  /* Tipografi */
+  --font: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-base: 13px;
+  --fs-md: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 21px;
+  --fs-num: 26px;
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --lh-tight: 1.2;
+  --lh-snug: 1.45;
+  --lh-body: 1.65;
+  --ls-tight: -0.015em;
+  --ls-num: -0.02em;
+
+  /* Aralık */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-7: 28px;
+  --sp-8: 32px;
+  --kenar: 20px;
+  --hit: 44px;
+
+  /* Ölçüler */
+  --liste-w: 296px;
+  --panel-w: 460px;
+  --sahne-min: clamp(240px, 40vh, 420px);
+  --kart-min: 264px;
+  --serit: 3px;
+  --t-isik: 3.6s;
+
+  /* Yarıçap */
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-pill: 999px;
+
+  /* Bulanıklık ve gölge */
+  --blur-cam: blur(20px) saturate(1.1);
+  --blur-kart: blur(10px) saturate(1.15);
+  --shadow-cam: 0 30px 80px rgb(0 0 0 / 0.55);
+
+  /* Hareket */
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --t-fast: 140ms;
+  --t-med: 260ms;
+  --t-slow: 600ms;
+  --t-nabiz: 1.6s;
+}

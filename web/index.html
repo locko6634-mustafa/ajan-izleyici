@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Ajan İzleyici</title>
+  <link rel="preload" href="vendor/inter/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/liste.css">
+  <link rel="stylesheet" href="css/sahne.css">
+  <link rel="stylesheet" href="css/kartlar.css">
+  <link rel="stylesheet" href="css/panel.css">
+  <link rel="stylesheet" href="css/toast.css">
+  <link rel="stylesheet" href="css/responsive.css">
+  <link rel="stylesheet" href="css/motion.css">
+  <script type="module" src="js/ana.js"></script>
+</head>
+<body>
+  <div class="uygulama">
+    <nav class="liste cam ince-kaydirma" aria-label="Sohbetler">
+      <p class="liste__marka">Ajan İzleyici</p>
+      <section class="liste__grup" data-grup="canli" aria-labelledby="grup-canli">
+        <h2 class="liste__baslik" id="grup-canli">Çalışan orkestrasyonlar</h2>
+        <ul class="liste__ogeler"></ul>
+        <p class="liste__bos">Şu an çalışan yok.</p>
+      </section>
+      <section class="liste__grup liste__grup--soluk" data-grup="diger" aria-labelledby="grup-diger">
+        <h2 class="liste__baslik" id="grup-diger">Diğer sohbetler</h2>
+        <ul class="liste__ogeler"></ul>
+      </section>
+      <section class="liste__grup liste__grup--gecmis" data-grup="gecmis" aria-labelledby="grup-gecmis">
+        <h2 class="liste__baslik" id="grup-gecmis">Geçmiş</h2>
+        <ul class="liste__ogeler"></ul>
+        <p class="liste__bos">Biten orkestrasyonlar burada listelenir.</p>
+      </section>
+    </nav>
+
+    <main class="ana">
+      <header class="ust">
+        <div class="ust__sol">
+          <h1 class="ust__baslik" id="baslik">Sohbet seçilmedi</h1>
+          <p class="ust__alt" id="alt-baslik"></p>
+        </div>
+        <div class="ust__sag">
+          <p class="ust__baglanti" id="baglanti" role="status" hidden></p>
+          <p class="ust__token" id="toplam-token" hidden>
+            <span class="ust__token-deger" id="toplam-token-deger"></span>
+            <span class="ust__token-etiket">token bu oturumda</span>
+          </p>
+        </div>
+      </header>
+
+      <div class="sahne" id="sahne-kap">
+        <canvas class="sahne__tuval" id="sahne" role="img" aria-label="Orkestrasyon sahnesi"></canvas>
+      </div>
+
+      <section class="kartlar ince-kaydirma" aria-labelledby="kartlar-baslik">
+        <h2 class="sr-only" id="kartlar-baslik">Ajanlar</h2>
+        <p class="kartlar__bos" id="bos-durum">Şu an çalışan orkestrasyon yok. Orkestrasyon şefi kullanıldığında burada görünecek.</p>
+        <ul class="kartlar__izgara" id="kartlar"></ul>
+      </section>
+    </main>
+  </div>
+
+  <dialog class="panel cam" id="panel" aria-labelledby="panel-baslik">
+    <div class="panel__ic">
+      <header class="panel__ust">
+        <p class="panel__model" id="panel-model"></p>
+        <h2 class="panel__baslik" id="panel-baslik"></h2>
+        <p class="panel__durum" id="panel-durum"></p>
+        <button class="panel__kapat" type="button" id="panel-kapat" aria-label="Detayı kapat">
+          <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        </button>
+      </header>
+      <div class="panel__govde ince-kaydirma">
+        <dl class="panel__bilgi" id="panel-bilgi"></dl>
+        <section class="panel__bolum">
+          <h3 class="panel__bolum-baslik">Verilen görev</h3>
+          <p class="panel__brief" id="panel-brief"></p>
+        </section>
+        <section class="panel__bolum">
+          <h3 class="panel__bolum-baslik">Sonuç raporu</h3>
+          <p class="panel__sonuc" id="panel-sonuc"></p>
+        </section>
+        <section class="panel__bolum">
+          <h3 class="panel__bolum-baslik">Adımlar <span class="panel__sayi" id="panel-adim-sayi"></span></h3>
+          <p class="panel__not" id="panel-adim-not" hidden></p>
+          <ol class="adimlar" id="panel-adimlar" reversed></ol>
+        </section>
+        <section class="panel__bolum">
+          <h3 class="panel__bolum-baslik">Token dökümü</h3>
+          <dl class="tokenlar" id="panel-token"></dl>
+        </section>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="toastlar" id="toastlar" role="status" aria-live="polite"></div>
+</body>
+</html>

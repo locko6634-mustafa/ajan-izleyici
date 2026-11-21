@@ -1,0 +1,93 @@
+/* Kullanıcı eylemine yanıt veren hareketler ve çalışıyor nabzı */
+@keyframes nabiz {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.7); }
+}
+
+.kart[data-durum="calisiyor"] .kart__nokta,
+.sohbet__rozet::before {
+  animation: nabiz var(--t-nabiz) ease-in-out infinite;
+}
+
+/* Çalışan kartın şeridinde yavaş akan ışık (yalnız transform ve opacity) */
+@keyframes serit-isigi {
+  0% { transform: translateY(-110%); opacity: 0; }
+  15% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translateY(240%); opacity: 0; }
+}
+
+.kart[data-durum="calisiyor"] .kart__isik::after {
+  animation: serit-isigi var(--t-isik) cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+/* Detay paneli sağdan kayar */
+.panel {
+  opacity: 0;
+  transform: translateX(24px);
+  transition:
+    opacity var(--t-med) var(--ease),
+    transform var(--t-med) var(--ease),
+    overlay var(--t-med) allow-discrete,
+    display var(--t-med) allow-discrete;
+}
+
+.panel[open] {
+  opacity: 1;
+  transform: none;
+}
+
+@starting-style {
+  .panel[open] {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+.panel::backdrop {
+  opacity: 0;
+  transition:
+    opacity var(--t-med) var(--ease),
+    overlay var(--t-med) allow-discrete,
+    display var(--t-med) allow-discrete;
+}
+
+.panel[open]::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  .panel[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+.toast {
+  transition: opacity var(--t-med) var(--ease), transform var(--t-med) var(--ease);
+}
+
+@starting-style {
+  .toast {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.toast[data-cikiyor="true"] {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --t-fast: 0ms;
+    --t-med: 0ms;
+    --t-slow: 0ms;
+  }
+
+  .kart[data-durum="calisiyor"] .kart__nokta,
+  .sohbet__rozet::before,
+  .kart[data-durum="calisiyor"] .kart__isik::after {
+    animation: none;
+  }
+}
