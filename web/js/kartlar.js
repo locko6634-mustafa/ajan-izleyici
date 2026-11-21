@@ -78,8 +78,10 @@ function kartGuncelle(k, ajan) {
   yaz(k.aciklama, ajan.aciklama || ajan.tur || "Adsız görev");
   adimYaz(k, sonAdimMetni(ajan));
   yaz(k.sure, sure(ajanSuresi(ajan)));
-  yaz(k.token, tokenKisa(ajan.token?.toplam));
-  ozellik(k.token, "title", `${tokenTam(ajan.token?.toplam)} token`);
+  // tekrar oynatmada token yalnız bitmiş ajan için bilinir
+  const tokenYok = ajan.tekrar && !ajan.token;
+  yaz(k.token, tokenYok ? "—" : tokenKisa(ajan.token?.toplam));
+  ozellik(k.token, "title", tokenYok ? "Token bu anda bilinmiyor" : `${tokenTam(ajan.token?.toplam)} token`);
   ozellik(
     k.dugme,
     "aria-label",

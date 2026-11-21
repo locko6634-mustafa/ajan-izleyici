@@ -3,6 +3,7 @@ import logging.handlers
 import json
 import socket
 import threading
+import time
 import unittest
 
 import yardimci as y
@@ -237,6 +238,134 @@ class AcilisTemizlikTest(y.GeciciTest):
         kod = sunucu.main(["--port", str(port), "--demo", "--pencere-yok"])
         self.assertEqual(kod, 1)  # dolu ve Ajan İzleyici değil
         self.assertEqual(list(self.tmp.glob("ajan-izleyici-demo-*")), [])
+
+
+class SunucuV2Test(y.GeciciTest):
+    """Sürüm 2 uç noktaları: adım ayrıntısı, dosyalar, kayıt, şef, bağlantılar."""
+
+    def setUp(self):
+        super().setUp()
+        self.kok = self.tmp / "projects"
+        slug = "C--Users-Mustafa-Desktop-Vault"
+        ana = self.kok / slug / "sid1.jsonl"
+        ana.parent.mkdir(parents=True)
+        y.yaz(ana, [
+            y.asistan([y.arac("Bash", {"command": "git status", "description": "Durum"}, "s1")],
+                      isSidechain=False, model="claude-opus-5-5"),
+            y.sonuc_satiri("s1", icerik="satır1\nsatır2"),
+        ])
+        # yazar
+        mp, jp = self.ajan_dosyalari(aid="w1", sid="sid1", kok=self.kok, meta={
+            "agentType": "general-purpose", "description": "Yazar", "model": "sonnet", "finished": True})
+        y.yaz(jp, [y.user_brief("Kodu yaz"),
+                   y.asistan([y.arac("Edit", {"file_path": "/p/a.py", "old_string": "x = 1\n", "new_string": "x = 2\n"}, "e1")]),
+                   y.sonuc_satiri("e1", icerik="tamam"),
+                   y.asistan([y.arac("Bash", {"command": "pytest"}, "b1")], mid="m2"),
+                   y.sonuc_satiri("b1", hata=True, icerik="FAILED")])
+        time.sleep(0.02)
+        mp, jp = self.ajan_dosyalari(aid="q1", sid="sid1", kok=self.kok, meta={
+            "agentType": "general-purpose", "description": "Bağımsız QA denetimi", "model": "opus", "finished": True})
+        y.yaz(jp, [y.user_brief("QA yap"),
+                   y.asistan([y.arac("Read", {"file_path": "/p/a.py"}, "r1")]),
+                   y.sonuc_satiri("r1", icerik="x = 2")])
+        self.web = self.tmp / "web"
+        self.web.mkdir()
+        depo = Depo(self.kok, self.tmp / "oturumlar.jsonl")
+        depo.tara(tam=True)
+        self.httpd, self.uyg = sunucu.sunucu_olustur(0, depo, self.web, pencere_yok=True)
+        self.port = self.httpd.server_address[1]
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        self.addCleanup(self.kapat)
+
+    def kapat(self):
+        self.uyg.durdur()
+        self.httpd.shutdown()
+        self.httpd.server_close()
+
+    def al(self, yol):
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        c.request("GET", yol)
+        r = c.getresponse()
+        veri = r.read()
+        c.close()
+        return r.status, veri
+
+    def json(self, yol):
+        kod, g = self.al(yol)
+        self.assertEqual(kod, 200, yol)
+        return json.loads(g)
+
+    def test_oturum_sef_ve_baglantilar(self):
+        d = self.json("/api/oturum/sid1")
+        self.assertEqual(d["sef"]["id"], "__sef__")
+        self.assertEqual(d["sef"]["aciklama"], "Şef")
+        self.assertEqual(d["sef"]["modelTam"], "claude-opus-5-5")
+        self.assertEqual(d["baglantilar"], [{"kaynak": "q1", "hedef": "w1", "tur": "denetim"}])
+        self.assertEqual({a["id"] for a in d["ajanlar"]}, {"w1", "q1"})
+
+    def test_adim_ayrintisi_bash_hata_ve_fark(self):
+        d = self.json("/api/adim/sid1/w1/e1")
+        self.assertEqual(d["id"], "e1")
+        self.assertEqual(d["arac"], "Edit")
+        self.assertEqual(d["cikti"], "tamam")
+        self.assertEqual(d["fark"], [{"dosya": "/p/a.py", "eski": "x = 1\n", "yeni": "x = 2\n"}])
+        self.assertFalse(d["ciktiKesildi"])
+        h = self.json("/api/adim/sid1/w1/b1")
+        self.assertTrue(h["hata"])
+        self.assertEqual(h["girdi"], {"command": "pytest"})
+        self.assertEqual(h["fark"], [])
+        s = self.json("/api/adim/sid1/__sef__/s1")
+        self.assertEqual(s["cikti"], "satır1\nsatır2")
+
+    def test_adim_404(self):
+        for yol in ("/api/adim/sid1/w1/yok", "/api/adim/sid1/yok/e1", "/api/adim/yok/w1/e1",
+                    "/api/adim/sid1/w1", "/api/adim/sid1/w1/e1/fazla"):
+            self.assertEqual(self.al(yol)[0], 404, yol)
+
+    def test_ajan_son_parametresi(self):
+        self.assertEqual(len(self.json("/api/ajan/sid1/w1")["adimlar"]), 2)
+        d = self.json("/api/ajan/sid1/w1?son=1")
+        self.assertEqual([a["id"] for a in d["adimlar"]], ["b1"])
+        self.assertEqual(self.json("/api/ajan/sid1/w1?son=0")["adimlar"], [])
+        self.assertEqual(len(self.json("/api/ajan/sid1/w1?son=abc")["adimlar"]), 2)  # geçersiz: yok sayılır
+        self.assertEqual(len(self.json("/api/ajan/sid1/__sef__?son=5")["adimlar"]), 1)
+        self.assertEqual(self.al("/api/ajan/sid1/yok?son=1")[0], 404)
+
+    def test_sef_ajan_ucu(self):
+        d = self.json("/api/ajan/sid1/__sef__")
+        self.assertEqual(d["brief"], "")
+        self.assertEqual(d["adimlar"][0]["id"], "s1")
+
+    def test_dosyalar(self):
+        liste = self.json("/api/oturum/sid1/dosyalar")
+        self.assertEqual([f["yol"] for f in liste], ["/p/a.py"])
+        self.assertEqual(liste[0]["yazanlar"], ["w1"])
+        self.assertEqual(liste[0]["okuyanlar"], ["q1"])
+        self.assertFalse(liste[0]["cakisma"])
+        self.assertEqual(self.al("/api/oturum/yok/dosyalar")[0], 404)
+
+    def test_kayit(self):
+        k = self.json("/api/oturum/sid1/kayit")
+        self.assertEqual({a["id"] for a in k["ajanlar"]}, {"__sef__", "w1", "q1"})
+        zamanlar = [e["zaman"] for e in k["olaylar"]]
+        self.assertEqual(zamanlar, sorted(zamanlar))
+        self.assertEqual(len(k["olaylar"]), 4)
+        self.assertEqual(self.al("/api/oturum/yok/kayit")[0], 404)
+        self.assertEqual(self.al("/api/oturum/sid1/baska")[0], 404)
+
+    def test_three_modulleri_dogru_mime_ile_sunulur(self):
+        gercek_web = y.KOK / "web"
+        self.uyg.web_koku = gercek_web.resolve()
+        for ad in ("three.module.js", "three.core.js"):
+            self.assertTrue((gercek_web / "vendor" / "three" / ad).is_file(), ad)
+            c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+            c.request("GET", f"/vendor/three/{ad}")
+            r = c.getresponse()
+            govde = r.read()
+            self.assertEqual(r.status, 200, ad)
+            self.assertEqual(r.getheader("Content-Type"), "text/javascript; charset=utf-8", ad)
+            self.assertGreater(len(govde), 1000, ad)
+            c.close()
 
 
 if __name__ == "__main__":

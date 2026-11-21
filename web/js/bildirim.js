@@ -27,6 +27,11 @@ function toast(baslik, govde, ajan) {
   }, TOAST_MS);
 }
 
+/** Uygulama içi kısa bilgi (ör. yükleme hatası) */
+export function bilgiBildir(metin) {
+  toast("Bilgi", metin, { model: "diger", durum: "hata" });
+}
+
 /** calisiyor -> bitti/hata geçişinde çağrılır */
 export function ajanBildir(ajan, oturumBasligi) {
   const ad = ajan.aciklama || ajan.tur || "Ajan";

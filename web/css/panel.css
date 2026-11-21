@@ -183,12 +183,16 @@
 
 .adim {
   position: relative;
+  padding: 0 0 0 14px;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-snug);
+}
+
+.adim__satir {
   display: grid;
   grid-template-columns: 62px minmax(0, 1fr);
   gap: var(--sp-3);
-  padding: 5px 0 5px 14px;
-  font-size: var(--fs-sm);
-  line-height: var(--lh-snug);
+  padding: 5px 0;
 }
 
 .adim::before {

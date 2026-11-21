@@ -1,4 +1,5 @@
 """Tek ajan için meta + jsonl okuyucu (salt okunur, artımlı)."""
+import itertools
 import json
 import os
 import re
@@ -12,6 +13,10 @@ BAYATLIK_SN = 30 * 60
 OZET_MAKS = 120
 SON_ADIM_SAYISI = 10
 ADIM_TAVAN = 20000
+CIKTI_MAKS = 200000                   # adım ayrıntısında çıktı karakter sınırı
+SEF_ID = "__sef__"
+SEF_CALISIYOR_SN = 2 * 60
+YAZMA_ARACLARI = ("Edit", "MultiEdit", "Write", "NotebookEdit")
 MODELLER = ("opus", "sonnet", "haiku", "fable")
 _ELE = (b'"type":"api-request', b'"type":"attachment"')
 
@@ -77,7 +82,64 @@ def adim_ozeti(ad, girdi):
     return ozet[:OZET_MAKS]
 
 
+def _basi_kirp(sozluk, sinir):
+    """Sıralı sözlükte `sinir` aşılırsa en eski %10'u (en az bir) siler."""
+    if len(sozluk) > sinir:
+        for k in list(itertools.islice(sozluk, max(1, sinir // 10))):
+            del sozluk[k]
+
+
+def adim_dosyasi(ad, girdi):
+    """Araç çağrısının dokunduğu dosya: {yol, islem} ya da None (sözleşme: Adım.dosya)."""
+    if not isinstance(girdi, dict):
+        return None
+    if ad == "Read":
+        yol, islem = girdi.get("file_path"), "okuma"
+    elif ad in YAZMA_ARACLARI:
+        yol, islem = girdi.get("file_path") or girdi.get("notebook_path"), "yazma"
+    else:
+        return None
+    if isinstance(yol, str) and yol:
+        return {"yol": yol, "islem": islem}
+    return None
+
+
+def adim_farki(ad, girdi):
+    """Edit/MultiEdit/Write için fark listesi (sözleşme: Fark[]); diğerleri []."""
+    if not isinstance(girdi, dict):
+        return []
+    dosya = girdi.get("file_path")
+    if ad == "Edit":
+        return [{"dosya": dosya, "eski": girdi.get("old_string"), "yeni": girdi.get("new_string")}]
+    if ad == "MultiEdit":
+        return [{"dosya": dosya, "eski": e.get("old_string"), "yeni": e.get("new_string")}
+                for e in (girdi.get("edits") or []) if isinstance(e, dict)]
+    if ad == "Write":
+        return [{"dosya": dosya, "eski": None, "yeni": girdi.get("content")}]
+    return []
+
+
+def sonuc_metni(icerik):
+    """tool_result `content` -> düz metin (resim blokları `[görsel]`)."""
+    if isinstance(icerik, str):
+        return icerik
+    if isinstance(icerik, list):
+        parcalar = []
+        for b in icerik:
+            if isinstance(b, str):
+                parcalar.append(b)
+            elif isinstance(b, dict):
+                if b.get("type") == "text" and isinstance(b.get("text"), str):
+                    parcalar.append(b["text"])
+                elif b.get("type") == "image":
+                    parcalar.append("[görsel]")
+        return "\n".join(parcalar)
+    return None
+
+
 class AjanOkuyucu:
+    BRIEF_VAR = True
+
     def __init__(self, meta_yolu, jsonl_yolu):
         self.meta_yolu = Path(meta_yolu)
         self.jsonl_yolu = Path(jsonl_yolu)
@@ -107,8 +169,13 @@ class AjanOkuyucu:
         self._model_aile = None
         self._son_hata = False
         self._arac_sayisi = 0
-        self._tool_idleri = set()
+        self._tool_idleri = {}  # sıralı: yalnız son kimlikler tekilleştirme için tutulur
+        self._adim_toplam = 0   # şimdiye kadar eklenen adım sayısı (kırpılanlar dahil)
         self._arac_adim = {}
+        self._adim_konum = {}   # adım kimliği -> (tool_use satır ofseti, tool_result satır ofseti | None)
+        self._dosyalar = {}     # dosya yolu -> [okundu, yazıldı]
+        self._yazma_sayisi = 0
+        self._yazma_zamanlari = []  # yazma adımlarının zaman damgaları (ISO)
         self._adimlar = []
         self._yeni = []
         self._son_metin = None
@@ -159,20 +226,31 @@ class AjanOkuyucu:
                     parca = f.read(1 << 20)
                     if not parca:
                         break
+                    bas = self._ofset
                     self._ofset += len(parca)
-                    self._isle(parca)
+                    self._isle(parca, bas)
         except OSError:
             return False
         return True
 
-    def _isle(self, parca):
+    def _yabanci(self, d):
+        """Bu okuyucuya ait olmayan satır mı (şefte alt ajan satırları)."""
+        return False
+
+    def _ele_mi(self, satir):
+        """Ayrıştırmadan atlanacak satır mı (büyük api-request/attachment satırları)."""
+        return len(satir) > ON_ELEME_ESIGI and any(e in satir for e in _ELE)
+
+    def _isle(self, parca, parca_ofset=0):
         veri = self._tampon + parca
+        bas = parca_ofset - len(self._tampon)  # `veri`nin dosyadaki başlangıç ofseti
         self._tampon = b""
         if self._atla:
             i = veri.find(b"\n")
             if i < 0:
                 return
             veri = veri[i + 1:]
+            bas += i + 1
             self._atla = False
         satirlar = veri.split(b"\n")
         kalan = satirlar.pop()
@@ -180,21 +258,23 @@ class AjanOkuyucu:
             self._atla = True
         else:
             self._tampon = kalan
-        for satir in satirlar:
-            satir = satir.strip()
+        for ham in satirlar:
+            ofset = bas
+            bas += len(ham) + 1
+            satir = ham.strip()
             if not satir or len(satir) > MAKS_SATIR:
                 continue
-            if len(satir) > ON_ELEME_ESIGI and any(e in satir for e in _ELE):
+            if self._ele_mi(satir):
                 continue
-            self._satir(satir)
+            self._satir(satir, ofset)
 
     # ---- satır ayrıştırma ----
-    def _satir(self, satir):
+    def _satir(self, satir, ofset=0):
         try:
             d = json.loads(satir)
         except ValueError:
             return
-        if not isinstance(d, dict):
+        if not isinstance(d, dict) or self._yabanci(d):
             return
         tip = d.get("type")
         if tip not in ("user", "assistant"):
@@ -207,14 +287,14 @@ class AjanOkuyucu:
         else:
             ts = ""
         if tip == "user":
-            self._user(d, ts)
+            self._user(d, ts, ofset)
         else:
-            self._assistant(d, ts)
+            self._assistant(d, ts, ofset)
 
-    def _user(self, d, ts):
+    def _user(self, d, ts, ofset=0):
         mesaj = d.get("message")
         icerik = mesaj.get("content") if isinstance(mesaj, dict) else None
-        if not self._brief_goruldu:
+        if self.BRIEF_VAR and not self._brief_goruldu:
             self._brief_goruldu = True
             if isinstance(icerik, str):
                 self._brief = icerik
@@ -224,12 +304,18 @@ class AjanOkuyucu:
                     if isinstance(b, dict) and b.get("type") == "text")
         if isinstance(icerik, list):
             for b in icerik:
-                if isinstance(b, dict) and b.get("type") == "tool_result" and b.get("is_error"):
-                    adim = self._arac_adim.get(b.get("tool_use_id"))
+                if not (isinstance(b, dict) and b.get("type") == "tool_result"):
+                    continue
+                tid = b.get("tool_use_id")
+                konum = self._adim_konum.get(tid)
+                if konum is not None:
+                    self._adim_konum[tid] = (konum[0], ofset)
+                if b.get("is_error"):
+                    adim = self._arac_adim.get(tid)
                     if adim is not None:
                         adim["hata"] = True
 
-    def _assistant(self, d, ts):
+    def _assistant(self, d, ts, ofset=0):
         mesaj = d.get("message")
         if not isinstance(mesaj, dict):
             return
@@ -247,7 +333,8 @@ class AjanOkuyucu:
         if not isinstance(icerik, list):
             return
         metinler = []
-        for b in icerik:
+        uid = d.get("uuid") or f"o{ofset}"
+        for sira, b in enumerate(icerik):
             if not isinstance(b, dict):
                 continue
             t = b.get("type")
@@ -255,27 +342,41 @@ class AjanOkuyucu:
                 metin = b.get("text")
                 if isinstance(metin, str) and metin.strip():
                     metinler.append(metin)
-                    self._adim_ekle({"zaman": ts, "tur": "metin", "arac": None,
-                                     "ozet": _tek_satir(metin), "hata": False})
+                    aid = f"{uid}:{sira}"
+                    self._adim_konum[aid] = (ofset, None)
+                    self._adim_ekle({"id": aid, "zaman": ts, "tur": "metin", "arac": None,
+                                     "ozet": _tek_satir(metin), "hata": False, "dosya": None})
             elif t == "tool_use":
                 bid = b.get("id")
                 if bid in self._tool_idleri:
                     continue
                 if bid:
-                    self._tool_idleri.add(bid)
+                    self._tool_idleri[bid] = 1
                 ad = b.get("name") or "?"
                 girdi = b.get("input")
+                aid = bid or f"{uid}:{sira}"
+                self._adim_konum[aid] = (ofset, None)
                 if ad == "SubagentHandback":
                     rapor = girdi.get("message") if isinstance(girdi, dict) else None
                     if isinstance(rapor, str):
                         self._handback = rapor
                     ilk = _tek_satir(rapor if isinstance(rapor, str) else "")
-                    adim = {"zaman": ts, "tur": "sonuc", "arac": ad,
-                            "ozet": (f"{ad} · {ilk}" if ilk else ad)[:OZET_MAKS], "hata": False}
+                    adim = {"id": aid, "zaman": ts, "tur": "sonuc", "arac": ad,
+                            "ozet": (f"{ad} · {ilk}" if ilk else ad)[:OZET_MAKS], "hata": False,
+                            "dosya": None}
                 else:
                     self._arac_sayisi += 1
-                    adim = {"zaman": ts, "tur": "arac", "arac": ad,
-                            "ozet": adim_ozeti(ad, girdi), "hata": False}
+                    dosya = adim_dosyasi(ad, girdi)
+                    if dosya:
+                        islemler = self._dosyalar.setdefault(dosya["yol"], [False, False])
+                        if dosya["islem"] == "yazma":
+                            islemler[1] = True
+                            self._yazma_sayisi += 1
+                            self._yazma_zamanlari.append(ts)
+                        else:
+                            islemler[0] = True
+                    adim = {"id": aid, "zaman": ts, "tur": "arac", "arac": ad,
+                            "ozet": adim_ozeti(ad, girdi), "hata": False, "dosya": dosya}
                 self._adim_ekle(adim)
                 if bid:
                     self._arac_adim[bid] = adim
@@ -305,10 +406,18 @@ class AjanOkuyucu:
         if len(self._adimlar) >= ADIM_TAVAN:
             n = max(1, ADIM_TAVAN // 10)
             silinen = {id(a) for a in self._adimlar[:n]}
+            for a in self._adimlar[:n]:
+                self._adim_konum.pop(a.get("id"), None)
             del self._adimlar[:n]
             self._arac_adim = {k: v for k, v in self._arac_adim.items() if id(v) not in silinen}
         self._adimlar.append(adim)
         self._yeni.append(adim)
+        self._adim_toplam += 1
+        sinir = 2 * ADIM_TAVAN
+        if len(self._yazma_zamanlari) > ADIM_TAVAN:
+            del self._yazma_zamanlari[:len(self._yazma_zamanlari) - ADIM_TAVAN]
+        _basi_kirp(self._tool_idleri, sinir)
+        _basi_kirp(self._usage, sinir)  # toplam (`_toplam`) korunur; yalnız eski kimlikler unutulur
 
     # ---- dışa açılan durum ----
     def yeni_adimlar(self):
@@ -400,9 +509,116 @@ class AjanOkuyucu:
             "worktreeDali": self._meta.get("worktreeBranch") or None,
         }
 
-    def detay_dict(self, simdi=None):
+    def detay_dict(self, simdi=None, son=None):
+        """`son`: verilirse adımların yalnız sondan `son` tanesi (varsayılan tümü)."""
         d = self.ajan_dict(simdi)
         d["brief"] = self._brief or ""
         d["sonuc"] = self.sonuc()
-        d["adimlar"] = [dict(a) for a in self._adimlar]
+        adimlar = self._adimlar
+        if isinstance(son, int) and son >= 0:
+            adimlar = adimlar[len(adimlar) - son:] if son else []
+        d["adimlar"] = [dict(a) for a in adimlar]
         return d
+
+    # ---- sürüm 2: kaynak satırlarından ayrıntı, dosya ve kayıt verisi ----
+    def yazma_zamanlari(self):
+        """Ajanın yazma adımlarının zaman damgaları (devam ettirilen ajanda sonradan eklenenler dahil)."""
+        return list(self._yazma_zamanlari)
+
+    def yazma_var(self):
+        """Ajan en az bir yazma adımı attı mı (Edit/MultiEdit/Write/NotebookEdit)."""
+        return self._yazma_sayisi > 0
+
+    def dosya_islemleri(self):
+        """{yol: (okundu, yazildi)} — ajanın dokunduğu dosyalar."""
+        return {y: (o, w) for y, (o, w) in self._dosyalar.items()}
+
+    def kayit_olaylari(self):
+        """Tekrar oynatma için adım özetleri: [{zaman, ajan, tur, arac, ozet, hata}]."""
+        return [{"id": a["id"], "zaman": a["zaman"], "ajan": self.id, "tur": a["tur"], "arac": a["arac"],
+                 "ozet": a["ozet"], "hata": a["hata"]} for a in self._adimlar]
+
+    def _satir_oku(self, ofset):
+        """Verilen bayt ofsetindeki tek jsonl satırını ayrıştırır (yoksa None)."""
+        if ofset is None:
+            return None
+        try:
+            with open(self.jsonl_yolu, "rb") as f:
+                f.seek(ofset)
+                ham = f.readline(MAKS_SATIR + 2)
+            d = json.loads(ham)
+        except (OSError, ValueError):
+            return None
+        return d if isinstance(d, dict) else None
+
+    def adim_detay(self, adim_id):
+        """Adımın tam ayrıntısı; kaynak satırlar istek anında diskten okunur. Yoksa None."""
+        konum = self._adim_konum.get(adim_id)
+        adim = next((a for a in reversed(self._adimlar) if a.get("id") == adim_id), None)
+        if konum is None or adim is None:
+            return None
+        satir = self._satir_oku(konum[0])
+        if satir is None:
+            return None
+        mesaj = satir.get("message")
+        icerik = mesaj.get("content") if isinstance(mesaj, dict) else None
+        if isinstance(icerik, str):
+            icerik = [{"type": "text", "text": icerik}]
+        blok = None
+        if isinstance(icerik, list):
+            if adim["tur"] == "metin":
+                sira = adim_id.rsplit(":", 1)[-1]
+                if sira.isdigit() and int(sira) < len(icerik) and isinstance(icerik[int(sira)], dict):
+                    blok = icerik[int(sira)]
+            else:
+                blok = next((b for b in icerik if isinstance(b, dict)
+                             and b.get("type") == "tool_use" and b.get("id") == adim_id), None)
+        if blok is None:
+            return None
+        girdi, cikti, hata = None, None, bool(adim["hata"])
+        if adim["tur"] == "metin":
+            cikti = blok.get("text") if isinstance(blok.get("text"), str) else None
+        else:
+            girdi = blok.get("input") if isinstance(blok.get("input"), dict) else None
+            sonuc = self._satir_oku(konum[1])
+            if sonuc is not None:
+                m = sonuc.get("message")
+                govde = m.get("content") if isinstance(m, dict) else None
+                for b in govde if isinstance(govde, list) else []:
+                    if (isinstance(b, dict) and b.get("type") == "tool_result"
+                            and b.get("tool_use_id") == adim_id):
+                        cikti = sonuc_metni(b.get("content"))
+                        hata = hata or bool(b.get("is_error"))
+                        break
+        kesildi = isinstance(cikti, str) and len(cikti) > CIKTI_MAKS
+        if kesildi:
+            cikti = cikti[:CIKTI_MAKS]
+        return {"id": adim_id, "arac": adim["arac"], "zaman": adim["zaman"], "girdi": girdi,
+                "cikti": cikti, "ciktiKesildi": kesildi, "hata": hata,
+                "fark": adim_farki(adim["arac"], girdi)}
+
+
+class SefOkuyucu(AjanOkuyucu):
+    """Ana konuşma (`<sid>.jsonl`) için okuyucu: yalnız `isSidechain` true olmayan satırlar şefindir."""
+    BRIEF_VAR = False
+    _SIDECHAIN = b'"isSidechain":true'
+
+    def __init__(self, jsonl_yolu):
+        super().__init__(jsonl_yolu, jsonl_yolu)
+        self.id = SEF_ID
+        self.oturum = Path(jsonl_yolu).stem
+        self._meta = {"agentType": "sef", "description": "Şef"}
+
+    def _meta_oku(self):
+        return False  # meta dosyası yok
+
+    def _ele_mi(self, satir):
+        return self._SIDECHAIN in satir or super()._ele_mi(satir)
+
+    def _yabanci(self, d):
+        return d.get("isSidechain") is True
+
+    def durum(self, simdi=None):
+        simdi = time.time() if simdi is None else simdi
+        t = self._jsonl_mtime
+        return "calisiyor" if t is not None and simdi - t <= SEF_CALISIYOR_SN else "bitti"

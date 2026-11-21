@@ -25,7 +25,7 @@ Tüm JSON UTF-8. Zamanlar ISO 8601 string, süreler milisaniye.
 - `GET /` ve statik dosyalar: `web/` klasörü (yalnız bu klasörün içi; `..` reddedilir).
 - `GET /api/oturumlar` → `Oturum[]` (en son etkinlik önce).
 - `GET /api/oturum/<sid>` → `{...Oturum, ajanlar: Ajan[]}` (ajanlar başlangıç sırasına göre).
-- `GET /api/ajan/<sid>/<agentId>` → `{...Ajan, brief: string, sonuc: string|null, adimlar: Adim[]}` (tüm adımlar).
+- `GET /api/ajan/<sid>/<agentId>` → `{...Ajan, brief: string, sonuc: string|null, adimlar: Adim[]}` (tüm adımlar). İsteğe bağlı `?son=N`: `adimlar` yalnız sondan N tanedir (varsayılan tümü; geçersiz değer yok sayılır).
 - `GET /api/ac` → pencere açık değilse (bağlı SSE istemcisi yoksa) pencereyi açar. `{acildi: bool}`.
 - `GET /api/saglik` → `{ok: true, surum, istemci: <SSE bağlantı sayısı>}`.
 - `GET /olaylar` → Server-Sent Events. Bağlanınca bir `oturumlar` olayı gönderilir. 15 sn'de bir `: ping` yorumu.
@@ -69,3 +69,43 @@ Adim = {
 Durum kuralları: `meta.stoppedByUser` → `durduruldu`; `meta.finished` → `bitti`; son assistant satırında `isApiErrorMessage` ya da `error` alanı varsa → `hata`; aksi halde `calisiyor`. `finished` yokken jsonl 30 dakikadır değişmediyse `durduruldu` sayılır (oturum kapanmış).
 
 Adım özeti: `Read/Edit/Write` → dosya adı (yolun son parçası); `Bash/PowerShell` → `description` varsa o, yoksa komutun ilk 80 karakteri; `Grep/Glob` → `pattern`; `Agent` → `description`; diğer araçlar → ad. `text` blokları → ilk satırın ilk 120 karakteri (`tur: "metin"`). `SubagentHandback` → `tur: "sonuc"`.
+
+## Sürüm 2 ekleri (2026-11-21)
+
+Önceki alanlar değişmez; aşağıdakiler eklenir. Şef (ana sohbet) her yerde `ajan` kimliği `"__sef__"` olan sözde ajan olarak geçer.
+
+### Kaynak: şefin adımları
+- Ana konuşma `<proje-slug>/<session_id>.jsonl`. Yalnız `isSidechain` değeri `true` olmayan satırlar şefe aittir. Biçim alt ajan jsonl'iyle aynı (`assistant` → `tool_use`, `user` → `tool_result`). Dosya büyük olabilir (onlarca MB): artımlı oku, 2 MB'tan büyük satırı ayrıştırmadan atla.
+- Şefin brief'i yoktur; `Agent` aracı çağrıları şef adımı olarak görünür (`ozet` = description).
+
+### Tip ekleri
+```
+Adim += {
+  id,                 // tool_use_id; metin/sonuç adımlarında "<uuid>:<sıra>" gibi kararlı bir kimlik
+  dosya: { yol, islem } | null   // islem: "okuma" (Read, Glob/Grep path'i değil) | "yazma" (Edit, MultiEdit, Write, NotebookEdit)
+}
+Oturum detay (/api/oturum/<sid>) += {
+  sef: Ajan,          // id "__sef__", model ana konuşmanın modeli, aciklama "Şef", brief yok
+  baglantilar: Baglanti[]
+}
+Baglanti = { kaynak, hedef, tur }   // tur: "denetim" (QA ajanı → denetlediği yazar), "duzeltme" (düzeltme ajanı → kendisini tetikleyen QA)
+```
+
+Bağlantı sezgisi (sunucuda, belgeli ve testli): bir ajanın yalnız `aciklama` (meta.description) alanı `QA|denetim|denetle|incele|review|kontrol` içeriyorsa **QA ajanı**dır; `düzelt|duzelt|fix|onar` içeriyorsa **düzeltme ajanı**dır. Devam ettirilen (SendMessage) ajan aynı kimlikle yeniden çalıştığı için `bitis`e güvenilmez; kurallar başlangıç ve yazma adımı zamanlarına dayanır. QA ajanı, QA olmayan ve QA'nın başlangıcından ÖNCE zaman damgalı en az bir `yazma` adımı olan, önceki QA ajanı varsa o yazma adımı onun başlangıcından sonra olan ajanlara `denetim` bağlantısı alır (ilk QA için alt sınır yok). Düzeltme ajanı, kendi başlangıcından önce başlamış en son QA ajanına `duzeltme` bağlantısı alır. Hiçbiri uymazsa bağlantı yok.
+
+### Yeni uç noktalar
+- `GET /api/adim/<sid>/<ajanId>/<adimId>` → tam ayrıntı, istek anında diskten okunur (bellekte tutulmaz):
+  `{ id, arac, zaman, girdi: object|null, cikti: string|null, ciktiKesildi: bool, hata: bool, fark: Fark[] }`
+  - `cikti`: tool_result `content` (string ya da `[{type:"text",text}]` → metinler birleştirilir; resim blokları `[görsel]`). En çok 200 000 karakter, aşarsa kesilir ve `ciktiKesildi: true`.
+  - `fark`: `Edit` → `[{dosya, eski: old_string, yeni: new_string}]`; `MultiEdit` → her edit için bir öğe; `Write` → `[{dosya, eski: null, yeni: content}]`; diğerleri `[]`.
+  - `ajanId` `"__sef__"` olabilir. Bulunamazsa 404.
+- `GET /api/ajan/<sid>/__sef__` → şefin detayı, ajan detayıyla aynı biçim (`adimlar` tam liste; brief yok). Arayüz şef panelinde şefin tüm adımları için kullanır.
+- `GET /api/oturum/<sid>/dosyalar` → `Dosya[]` (yazılanlar önce, sonra yola göre):
+  `Dosya = { yol, okuyanlar: string[], yazanlar: string[], cakisma: bool }` (`cakisma` = farklı iki ajan aynı dosyaya yazdı; şef dahil).
+- `GET /api/oturum/<sid>/kayit` → tekrar oynatma verisi:
+  `{ baslangic, bitis, ajanlar: [{id, model, aciklama, baslangic, bitis, durum}], olaylar: [{id, zaman, ajan, tur, arac, ozet, hata}] }`
+  `olaylar` zamana göre sıralı, en çok 5000 (fazlası eşit aralıklı seyreltilir); şef adımları dahil.
+
+### SSE
+- `adim` olayı şefin adımları için de gelir (`ajan: "__sef__"`).
+- `ajan` olayı şef için de gelir (`id: "__sef__"`); şefin `durum`'u: ana jsonl son 2 dakikada değiştiyse `calisiyor`, değilse `bitti`.

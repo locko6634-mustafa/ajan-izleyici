@@ -26,3 +26,189 @@
   background: linear-gradient(to bottom, transparent, var(--c-bg));
   pointer-events: none;
 }
+
+/* ---------- 3B sahne (Vault Galaksi labels.js dili, gs- öneki) ---------- */
+.sahne__tuval.gs-tuval {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  touch-action: none;
+  transition: opacity 2.4s cubic-bezier(0.3, 0.6, 0.2, 1);
+}
+
+.sahne__tuval.gs-tuval.gs-in {
+  opacity: 1;
+}
+
+.gs-katman {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  /* clip: odak alan etiket katmanı kaydırmasın (hidden kaydırılabilir kalır) */
+  overflow: hidden;
+  overflow: clip;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1.6s ease 0.9s;
+}
+
+.gs-katman.gs-in {
+  opacity: 1;
+}
+
+.gs-etiket {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  padding: 2px 4px;
+  font: inherit;
+  text-align: center;
+  white-space: nowrap;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: var(--r-xs);
+  cursor: pointer;
+  pointer-events: auto;
+  user-select: none;
+  visibility: hidden;
+  text-shadow: 0 0 6px rgb(0 0 0 / 0.85), 0 0 2px rgb(0 0 0 / 0.9);
+  transition: opacity 0.45s ease;
+  will-change: transform;
+}
+
+.gs-etiket__ad {
+  display: block;
+  font-size: 12px;
+  font-weight: var(--fw-semibold);
+  line-height: 14px;
+  letter-spacing: -0.005em;
+  color: rgb(255 255 255 / 0.94);
+}
+
+.gs-etiket__alt {
+  display: block;
+  margin-top: 1px;
+  font-size: 10px;
+  line-height: 13px;
+  color: rgb(190 190 190 / 0.62);
+}
+
+.gs-etiket:hover .gs-etiket__ad {
+  color: #fff;
+}
+
+.gs-sef {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  line-height: 14px;
+  white-space: nowrap;
+  color: rgb(225 225 225 / 0.9);
+  background: rgb(38 38 40 / 0.82);
+  border: 1px solid rgb(255 255 255 / 0.06);
+  border-radius: var(--r-pill);
+  cursor: pointer;
+  pointer-events: auto;
+  user-select: none;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+  will-change: transform;
+}
+
+/* dokunma alanı ≥ 44 px */
+.gs-sef::before {
+  content: "";
+  position: absolute;
+  inset: -12px -6px;
+}
+
+.gs-sef:hover,
+.gs-sef[data-secili="true"] {
+  color: #fff;
+  background: rgb(58 58 60 / 0.9);
+  border-color: rgb(255 255 255 / 0.14);
+}
+
+.gs-sef-alt {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-size: 10px;
+  line-height: 13px;
+  white-space: nowrap;
+  color: rgb(190 190 190 / 0.62);
+  text-shadow: 0 0 6px rgb(0 0 0 / 0.85);
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+  will-change: transform;
+}
+
+.gs-ipucu {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: 360px;
+  padding: 5px 10px;
+  overflow: hidden;
+  font-size: 11.5px;
+  font-weight: var(--fw-medium);
+  line-height: 15px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: rgb(240 240 240 / 0.95);
+  background: rgb(28 28 30 / 0.88);
+  border: 1px solid rgb(255 255 255 / 0.07);
+  border-radius: 8px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.gs-ipucu.gs-acik {
+  opacity: 1;
+}
+
+/* QA bağlantı açıklaması: sahnenin sol altında, cam hap */
+.gs-lejant {
+  position: absolute;
+  left: var(--kenar);
+  bottom: 56px;
+  display: flex;
+  gap: var(--sp-4);
+  padding: 6px 12px;
+  font-size: var(--fs-xs);
+  color: var(--c-hud-text);
+  background: var(--c-hud-fill);
+  border: 1px solid var(--c-hud-line);
+  border-radius: var(--r-pill);
+  backdrop-filter: var(--blur-hud);
+  -webkit-backdrop-filter: var(--blur-hud);
+}
+
+.gs-lejant__satir {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.gs-lejant__cizgi {
+  width: 18px;
+  height: 0;
+  border-top: 1.5px dashed var(--c-denetim);
+}
+
+.gs-lejant__satir[data-tur="duzeltme"] .gs-lejant__cizgi {
+  border-top-color: var(--c-duzeltme);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sahne__tuval.gs-tuval,
+  .gs-katman {
+    transition: none;
+  }
+}

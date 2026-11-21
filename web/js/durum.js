@@ -15,6 +15,10 @@ export const durum = {
   /** Bildirim için tüm oturumlardaki ajanların son bilinen durumu: "sid/id" -> durum */
   sonDurumlar: new Map(),
   bagli: false,
+  /** Seçili oturumun şefi (sözde ajan, id "__sef__") */
+  sef: null,
+  /** QA bağlantıları: [{ kaynak, hedef, tur }] */
+  baglantilar: [],
 };
 
 export function seciliOturum() {

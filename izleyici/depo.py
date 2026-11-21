@@ -5,12 +5,14 @@ import threading
 import time
 from pathlib import Path
 
-from .okuyucu import AjanOkuyucu, epoch_iso, zaman_coz
+from .baglanti import baglantilari_bul
+from .okuyucu import SEF_ID, AjanOkuyucu, SefOkuyucu, epoch_iso, zaman_coz
 
 TAM_TARAMA_SN = 30
 SICAK_SN = 15 * 60
 PENCERE_SN = 24 * 3600
 BOSALT_SN = 3600  # bitmiş ve bu kadar süredir değişmemiş ajanın okuyucusu bellekten atılır
+KAYIT_OLAY_TAVAN = 5000
 
 
 def proje_adi(slug):
@@ -33,16 +35,22 @@ def _mtime(yol):
 
 class _Kayit:
     """Bir ajanın okuyucusu ve son yayınlanan hali."""
-    __slots__ = ("meta", "jsonl", "okuyucu", "imza", "son", "son_etk", "mtime")
+    __slots__ = ("meta", "jsonl", "okuyucu", "imza", "son", "son_etk", "mtime", "sef", "bilinen")
 
-    def __init__(self, meta, jsonl):
+    def __init__(self, meta, jsonl, sef=False):
         self.meta = meta
         self.jsonl = jsonl
-        self.okuyucu = AjanOkuyucu(meta, jsonl)
+        self.sef = sef
+        self.bilinen = None  # boşaltılan şef okuyucusunun o ana dek saydığı adım sayısı
+        # şef (ana jsonl) okuyucusu tembel kurulur: soğuk oturumlarda büyük dosya okunmaz
+        self.okuyucu = None if sef else AjanOkuyucu(meta, jsonl)
         self.son_etk = None
         self.mtime = 0.0
         self.imza = None
         self.son = None
+
+    def kur(self):
+        return SefOkuyucu(self.jsonl) if self.sef else AjanOkuyucu(self.meta, self.jsonl)
 
 
 class _Oturum:
@@ -52,6 +60,7 @@ class _Oturum:
         self.slug = slug
         self.proje = proje_adi(slug)
         self.ajanlar = {}
+        self.sef = _Kayit(None, self.dizin.parent / f"{sid}.jsonl", sef=True)
         self.baslik = None
         self.baslik_imza = "?"
         self.dizin_mtime = None
@@ -284,16 +293,87 @@ class Depo:
             if not bastir:
                 for a in adimlar:
                     olaylar.append(("adim", {"oturum": o.sid, "ajan": aid, "adim": a}))
+        en = max(en, self._sef_tara(o, simdi, bastir, olaylar))
         o.son_mtime = max(en, o.son_mtime) if idler else (en or o.son_mtime)
         return olaylar
+
+    def _sef_tara(self, o, simdi, bastir, olaylar):
+        """Ana jsonl'i (şef) artımlı okur; ajan/adim olaylarını `olaylar`a ekler. Dosya mtime'ını döndürür."""
+        k = o.sef
+        try:
+            st = os.stat(k.jsonl)
+        except OSError:
+            return 0.0
+        imza = (st.st_mtime_ns, st.st_size)
+        if k.okuyucu is None:
+            if simdi - st.st_mtime >= SICAK_SN:
+                return st.st_mtime
+            self._sef_yukle(o, simdi)
+        degisti = imza != k.imza
+        if degisti:
+            k.okuyucu.guncelle()
+            k.imza = imza
+            k.mtime = st.st_mtime
+        calisiyordu = k.son is not None and k.son["durum"] == "calisiyor"
+        if degisti or calisiyordu or k.son is None:
+            d = k.okuyucu.ajan_dict(simdi)
+            if k.son is None or _sirasiz(d) != _sirasiz(k.son):
+                if not bastir:
+                    olaylar.append(("ajan", d))
+            k.son = d
+            k.son_etk = k.okuyucu.son_etkinlik()
+        for a in k.okuyucu.yeni_adimlar():
+            if not bastir:
+                olaylar.append(("adim", {"oturum": o.sid, "ajan": SEF_ID, "adim": a}))
+        return st.st_mtime
+
+    def _sef_yukle(self, o, simdi):
+        """Şef okuyucusunu kurar ve okur. İlk kurulumda eski adımlar yayınlanmaz; boşaltılmış okuyucu
+        yeniden kurulursa, boşaltma anındaki adım sayısından sonrakiler `adim` olarak ve şefin güncel
+        `ajan` olayı bir sonraki taramada yayınlanır."""
+        k = o.sef
+        if k.okuyucu is None:
+            try:  # imza OKUMADAN ÖNCE alınır: okuma sırasında eklenenler sonraki taramada yakalanır
+                st = os.stat(k.jsonl)
+                k.imza, k.mtime = (st.st_mtime_ns, st.st_size), st.st_mtime
+            except OSError:
+                k.imza, k.mtime = None, 0.0
+            k.okuyucu = k.kur()
+            k.okuyucu.guncelle()
+            yeni = k.okuyucu.yeni_adimlar()
+            if k.bilinen is None:
+                k.son = k.okuyucu.ajan_dict(simdi)
+                k.son_etk = k.okuyucu.son_etkinlik()
+            else:
+                k.okuyucu._yeni = yeni[k.bilinen:] if k.bilinen <= len(yeni) else []
+                k.son = None  # güncel `ajan` olayı yayınlansın
+                k.son_etk = k.okuyucu.son_etkinlik()
+                k.bilinen = None
+        return k.okuyucu
 
     # ---- bellek ----
     def _yukle(self, k):
         """Okuyucuyu (gerekirse sıfırdan) kur ve dosyayı oku."""
         if k.okuyucu is None:
-            k.okuyucu = AjanOkuyucu(k.meta, k.jsonl)
+            imza = self._imza(k)  # okumadan önce: araya giren yazımlar sonraki taramada yakalanır
+            k.okuyucu = k.kur()
+            k.okuyucu.guncelle()
+            k.okuyucu.yeni_adimlar()  # eski adımlar SSE ile yeniden yayınlanmasın
+            k.imza = imza
+            return k.okuyucu
         k.okuyucu.guncelle()
         return k.okuyucu
+
+    @staticmethod
+    def _imza(k):
+        imza = []
+        for yol in (k.meta, k.jsonl):
+            try:
+                st = os.stat(yol)
+                imza += [st.st_mtime_ns, st.st_size]
+            except (OSError, TypeError):
+                imza += [None, None]
+        return tuple(imza)
 
     def _bosalt(self, simdi):
         for o in self._oturumlar.values():
@@ -301,6 +381,11 @@ class Depo:
                 if (k.okuyucu is not None and k.son is not None and k.son["durum"] != "calisiyor"
                         and k.mtime and simdi - k.mtime > BOSALT_SN):
                     k.okuyucu = None
+            k = o.sef
+            if (k.okuyucu is not None and k.son is not None and k.son["durum"] != "calisiyor"
+                    and k.mtime and simdi - k.mtime > BOSALT_SN):
+                k.bilinen = k.okuyucu._adim_toplam
+                k.okuyucu = None
 
     # ---- sözlükler ----
     def _oturum_dict(self, o, simdi):
@@ -349,6 +434,19 @@ class Depo:
                 self.tara()
             return list(self._liste)
 
+    def _sef(self, o):
+        return self._sef_yukle(o, self._simdi())
+
+    def _okuyucular(self, o):
+        """[(ajan_id, okuyucu)]: önce şef, sonra ajanlar başlangıç sırasına göre."""
+        ajanlar = [(aid, self._yukle_gerekirse(k)) for aid, k in o.ajanlar.items()]
+
+        def sira(p):
+            t = zaman_coz(p[1].baslangic())
+            return (t.timestamp() if t else 0, p[0])
+        ajanlar.sort(key=sira)
+        return [(SEF_ID, self._sef(o))] + ajanlar
+
     def oturum(self, sid):
         with self._kilit:
             o = self._oturumlar.get(sid)
@@ -356,19 +454,91 @@ class Depo:
                 return None
             simdi = self._simdi()
             d = self._oturum_dict(o, simdi)
-            ajanlar = [self._yukle_gerekirse(k).ajan_dict(simdi) for k in o.ajanlar.values()]
+            okuyucular = self._okuyucular(o)
+            ajanlar = [r.ajan_dict(simdi) for aid, r in okuyucular if aid != SEF_ID]
             ajanlar.sort(key=lambda a: (zaman_coz(a["baslangic"]).timestamp()
                                         if zaman_coz(a["baslangic"]) else 0, a["id"]))
             d["ajanlar"] = ajanlar
+            d["sef"] = okuyucular[0][1].ajan_dict(simdi)
+            yazmalar = {aid: r.yazma_zamanlari() for aid, r in okuyucular if aid != SEF_ID}
+            d["baglantilar"] = baglantilari_bul(ajanlar, yazmalar)
             return d
 
-    def ajan(self, sid, aid):
+    def ajan(self, sid, aid, son=None):
         with self._kilit:
             o = self._oturumlar.get(sid)
-            k = o.ajanlar.get(aid) if o else None
+            if o is None:
+                return None
+            if aid == SEF_ID:
+                return self._sef(o).detay_dict(self._simdi(), son)
+            k = o.ajanlar.get(aid)
             if k is None:
                 return None
-            return self._yukle_gerekirse(k).detay_dict(self._simdi())
+            return self._yukle_gerekirse(k).detay_dict(self._simdi(), son)
+
+    def adim(self, sid, aid, adim_id):
+        """Tek adımın tam ayrıntısı (kaynak satırlar diskten okunur); yoksa None."""
+        with self._kilit:
+            o = self._oturumlar.get(sid)
+            if o is None:
+                return None
+            if aid == SEF_ID:
+                okuyucu = self._sef(o)
+            else:
+                k = o.ajanlar.get(aid)
+                if k is None:
+                    return None
+                okuyucu = self._yukle_gerekirse(k)
+            return okuyucu.adim_detay(adim_id)
+
+    def dosyalar(self, sid):
+        """Oturumda okunan/yazılan dosyalar (yazılanlar önce, sonra yola göre)."""
+        with self._kilit:
+            o = self._oturumlar.get(sid)
+            if o is None:
+                return None
+            toplam = {}
+            for aid, r in self._okuyucular(o):
+                for yol, (okundu, yazildi) in r.dosya_islemleri().items():
+                    temiz = yol.replace("\\", "/")
+                    e = toplam.setdefault(temiz.lower(), {"yol": temiz, "okuyanlar": [], "yazanlar": []})
+                    if okundu and aid not in e["okuyanlar"]:
+                        e["okuyanlar"].append(aid)
+                    if yazildi and aid not in e["yazanlar"]:
+                        e["yazanlar"].append(aid)
+            liste = []
+            for e in toplam.values():
+                e["cakisma"] = len(e["yazanlar"]) >= 2
+                liste.append(e)
+            liste.sort(key=lambda e: (not e["yazanlar"], e["yol"].lower()))
+            return liste
+
+    def kayit(self, sid):
+        """Tekrar oynatma verisi: ajanlar + zamana göre sıralı olaylar (en çok 5000, eşit aralıkla seyreltilir)."""
+        with self._kilit:
+            o = self._oturumlar.get(sid)
+            if o is None:
+                return None
+            simdi = self._simdi()
+            ajanlar, olaylar, baslar, sonlar = [], [], [], []
+            for aid, r in self._okuyucular(o):
+                d = r.ajan_dict(simdi)
+                ajanlar.append({"id": aid, "model": d["model"], "aciklama": d["aciklama"],
+                                "baslangic": d["baslangic"], "bitis": d["bitis"], "durum": d["durum"]})
+                baslar.append(zaman_coz(d["baslangic"]))
+                sonlar.append(zaman_coz(d["bitis"] or r.son_etkinlik()))
+                olaylar += r.kayit_olaylari()
+            olaylar = [(zaman_coz(e["zaman"]), i, e) for i, e in enumerate(olaylar)]
+            olaylar.sort(key=lambda p: (p[0].timestamp() if p[0] else 0, p[1]))
+            olaylar = [p[2] for p in olaylar]
+            n = len(olaylar)
+            if n > KAYIT_OLAY_TAVAN:
+                olaylar = [olaylar[i * (n - 1) // (KAYIT_OLAY_TAVAN - 1)] for i in range(KAYIT_OLAY_TAVAN)]
+            baslar = [b for b in baslar if b]
+            sonlar = [x for x in sonlar if x]
+            return {"baslangic": epoch_iso(min(baslar).timestamp()) if baslar else None,
+                    "bitis": epoch_iso(max(sonlar).timestamp()) if sonlar else None,
+                    "ajanlar": ajanlar, "olaylar": olaylar}
 
     def _yukle_gerekirse(self, k):
         if k.okuyucu is None:

@@ -12,7 +12,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 KOK = Path(__file__).resolve().parent
 if str(KOK) not in sys.path:
@@ -186,11 +186,29 @@ class Isleyici(BaseHTTPRequestHandler):
             if yol == "/api/oturumlar":
                 return self._json(self.uyg.depo.oturumlar())
             if yol.startswith("/api/oturum/"):
-                d = self.uyg.depo.oturum(yol[len("/api/oturum/"):])
+                parcalar = yol[len("/api/oturum/"):].split("/")
+                depo = self.uyg.depo
+                if len(parcalar) == 1:
+                    d = depo.oturum(parcalar[0])
+                elif len(parcalar) == 2 and parcalar[1] == "dosyalar":
+                    d = depo.dosyalar(parcalar[0])
+                elif len(parcalar) == 2 and parcalar[1] == "kayit":
+                    d = depo.kayit(parcalar[0])
+                else:
+                    d = None
                 return self._json(d) if d is not None else self._yok()
             if yol.startswith("/api/ajan/"):
                 parcalar = yol[len("/api/ajan/"):].split("/")
-                d = self.uyg.depo.ajan(parcalar[0], parcalar[1]) if len(parcalar) == 2 else None
+                son = None
+                try:
+                    son = int(parse_qs(urlsplit(self.path).query).get("son", [""])[0])
+                except ValueError:
+                    pass
+                d = self.uyg.depo.ajan(parcalar[0], parcalar[1], son) if len(parcalar) == 2 else None
+                return self._json(d) if d is not None else self._yok()
+            if yol.startswith("/api/adim/"):
+                parcalar = yol[len("/api/adim/"):].split("/")
+                d = self.uyg.depo.adim(*parcalar) if len(parcalar) == 3 else None
                 return self._json(d) if d is not None else self._yok()
             if yol.startswith("/api/"):
                 return self._yok()

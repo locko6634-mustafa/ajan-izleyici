@@ -39,9 +39,9 @@ def arac(ad, girdi, bid="t1"):
     return {"type": "tool_use", "id": bid, "name": ad, "input": girdi}
 
 
-def sonuc_satiri(bid, hata=False, ts=None):
+def sonuc_satiri(bid, hata=False, ts=None, icerik="x"):
     return satir("user", {"role": "user", "content": [
-        {"type": "tool_result", "tool_use_id": bid, "content": "x", "is_error": hata}]}, ts)
+        {"type": "tool_result", "tool_use_id": bid, "content": icerik, "is_error": hata}]}, ts)
 
 
 def yaz(yol, satirlar, mod="a"):

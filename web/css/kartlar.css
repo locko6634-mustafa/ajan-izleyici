@@ -3,6 +3,8 @@
   position: relative;
   flex: 0 1 auto;
   min-height: 0;
+  /* sahne ana öğe: kartlar ekranın en çok ~%42'sini alır, fazlası kayar */
+  max-height: 42vh;
   overflow-y: auto;
   padding: var(--sp-1) var(--sp-1) var(--sp-2);
 }

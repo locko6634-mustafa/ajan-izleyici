@@ -8,8 +8,14 @@ async function jsonAl(yol, sinyal) {
 
 export const oturumlariAl = (sinyal) => jsonAl("/api/oturumlar", sinyal);
 export const oturumAl = (sid, sinyal) => jsonAl(`/api/oturum/${encodeURIComponent(sid)}`, sinyal);
-export const ajanAl = (sid, id, sinyal) =>
-  jsonAl(`/api/ajan/${encodeURIComponent(sid)}/${encodeURIComponent(id)}`, sinyal);
+/** secenek.son: yalnız son N adım (sunucu desteklemiyorsa tümü döner) */
+export const ajanAl = (sid, id, sinyal, secenek = {}) =>
+  jsonAl(`/api/ajan/${encodeURIComponent(sid)}/${encodeURIComponent(id)}${secenek.son ? `?son=${secenek.son}` : ""}`, sinyal);
+const e = encodeURIComponent;
+/** Tek adımın tam ayrıntısı: girdi, çıktı, fark (sözleşme v2) */
+export const adimAl = (sid, ajanId, adimId, sinyal) => jsonAl(`/api/adim/${e(sid)}/${e(ajanId)}/${e(adimId)}`, sinyal);
+export const dosyalarAl = (sid, sinyal) => jsonAl(`/api/oturum/${e(sid)}/dosyalar`, sinyal);
+export const kayitAl = (sid, sinyal) => jsonAl(`/api/oturum/${e(sid)}/kayit`, sinyal);
 
 /**
  * EventSource'u açar; tarayıcı kendi kendine yeniden bağlanamazsa (CLOSED)
