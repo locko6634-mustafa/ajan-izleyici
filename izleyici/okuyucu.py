@@ -360,7 +360,7 @@ class AjanOkuyucu:
     def token(self):
         g, c, o, y = self._toplam
         return {"girdi": g, "cikti": c, "onbellekOkuma": o, "onbellekYazma": y,
-                "toplam": g + c + o + y}
+                "toplam": g + c + y}  # önbellekten okunan hariç (kota algısını şişirir)
 
     def sonuc(self):
         if self._handback is not None:

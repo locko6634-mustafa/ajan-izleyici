@@ -57,7 +57,7 @@ Ajan = {
   sonAdimlar: Adim[],             // en fazla son 10
   toolUseId, worktreeDali         // worktreeDali yoksa null
 }
-Token = { girdi, cikti, onbellekOkuma, onbellekYazma, toplam }   // toplam = dördünün toplamı
+Token = { girdi, cikti, onbellekOkuma, onbellekYazma, toplam }   // toplam = girdi + onbellekYazma + cikti (önbellekten okunan hariç)
 Adim = {
   zaman, tur,                     // tur: "arac" | "metin" | "sonuc"
   arac,                           // araç adı ya da null

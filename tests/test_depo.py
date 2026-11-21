@@ -92,7 +92,7 @@ class DepoTest(y.GeciciTest):
         self.assertEqual(adim["ajan"], "a1")
         self.assertEqual(adim["adim"]["ozet"], "Read · a.py")
         ajan = [e[1] for e in olaylar if e[0] == "ajan"][0]
-        self.assertEqual(ajan["token"]["toplam"], 10)
+        self.assertEqual(ajan["token"]["toplam"], 7)
         self.assertEqual(ajan["aracSayisi"], 1)
 
     def test_yeni_ajan_ve_bitis_olayi(self):
@@ -146,7 +146,7 @@ class DepoTest(y.GeciciTest):
         # liste bilgisi (token, sayaçlar) boşaltmadan etkilenmez
         o = d.oturumlar()[0]
         self.assertEqual(o["toplamAjan"], 1)
-        self.assertEqual(o["token"]["toplam"], 20)
+        self.assertEqual(o["token"]["toplam"], 14)
         self.assertEqual(d.tara(), [])
         # oturum ve ajan detayı istenince yeniden okunur
         det = d.oturum("s1")

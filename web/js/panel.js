@@ -73,7 +73,7 @@ function tokenYaz(t = {}) {
     ["Çıktı", t.cikti],
     ["Önbellekten okunan", t.onbellekOkuma],
     ["Önbelleğe yazılan", t.onbellekYazma],
-    ["Toplam", t.toplam],
+    ["Toplam (önbellekten okunan hariç)", t.toplam],
   ];
   const parca = document.createDocumentFragment();
   for (const [k, v] of satirlar) parca.append(ogeOlustur("dt", null, k), ogeOlustur("dd", null, tokenTam(v)));

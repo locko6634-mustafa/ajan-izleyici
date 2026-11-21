@@ -56,7 +56,8 @@ class OkuyucuTest(y.GeciciTest):
         self.assertEqual(t["cikti"], 40)
         self.assertEqual(t["onbellekOkuma"], 600)
         self.assertEqual(t["onbellekYazma"], 8)
-        self.assertEqual(t["toplam"], 20 + 40 + 600 + 8)
+        # önbellekten okunan toplamın dışında: yalnız yeni girdi (önbelleğe yazılan dahil) + çıktı
+        self.assertEqual(t["toplam"], 20 + 40 + 8)
 
     def test_bozuk_ve_buyuk_satirlar_atlanir(self):
         o, mp, jp = self.kur()
