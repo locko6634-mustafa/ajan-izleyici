@@ -51,7 +51,7 @@ def tarayici_bul():
 
 def ac(port):
     """Pencereyi açar; başarıyla başlatıldıysa True."""
-    url = f"http://127.0.0.1:{port}/"
+    url = f"http://127.0.0.1:{port}/?pencere=1"  # uygulama penceresi olarak sayılsın
     exe = tarayici_bul()
     if exe:
         try:

@@ -46,9 +46,10 @@ AC_KORUMA_SN = 10  # /api/ac son pencere açılışından sonra bu süre yok say
 class Istemci:
     """Bir SSE bağlantısı: olay kuyruğu + kapat bayrağı."""
 
-    def __init__(self, maks=1000):
+    def __init__(self, maks=1000, uygulama=False):
         self.q = queue.Queue(maxsize=maks)
         self.kapat = threading.Event()
+        self.uygulama = uygulama  # sunucunun açtığı uygulama penceresi mi (sıradan sekme değil)
 
 
 class Uygulama:
@@ -66,8 +67,8 @@ class Uygulama:
         self._is_parcasi = None
 
     # SSE istemcileri
-    def istemci_ekle(self, maks=1000):
-        c = Istemci(maks)
+    def istemci_ekle(self, maks=1000, uygulama=False):
+        c = Istemci(maks, uygulama)
         with self._kilit:
             self._istemciler.add(c)
         return c
@@ -76,8 +77,10 @@ class Uygulama:
         with self._kilit:
             self._istemciler.discard(c)
 
-    def istemci_sayisi(self):
+    def istemci_sayisi(self, yalniz_uygulama=False):
         with self._kilit:
+            if yalniz_uygulama:
+                return sum(1 for c in self._istemciler if c.uygulama)
             return len(self._istemciler)
 
     def yayinla(self, olay, veri):
@@ -123,8 +126,8 @@ class Uygulama:
             return False
 
     def ac_istegi(self):
-        """Bağlı SSE istemcisi yoksa pencereyi aç."""
-        if self.istemci_sayisi() > 0:
+        """Açık uygulama penceresi yoksa pencereyi aç (sıradan tarayıcı sekmeleri sayılmaz)."""
+        if self.istemci_sayisi(yalniz_uygulama=True) > 0:
             return False
         if self._son_ac is not None and time.monotonic() - self._son_ac < AC_KORUMA_SN:
             return False
@@ -180,7 +183,7 @@ class Isleyici(BaseHTTPRequestHandler):
             if yol == "/olaylar":
                 return self._sse()
             if yol == "/api/saglik":
-                return self._json({"ok": True, "surum": SURUM, "istemci": self.uyg.istemci_sayisi()})
+                return self._json({"ok": True, "surum": SURUM, "istemci": self.uyg.istemci_sayisi(), "pencere": self.uyg.istemci_sayisi(yalniz_uygulama=True)})
             if yol == "/api/ac":
                 return self._json({"acildi": bool(self.uyg.ac_istegi())})
             if yol == "/api/oturumlar":
@@ -248,7 +251,8 @@ class Isleyici(BaseHTTPRequestHandler):
 
     def _sse(self):
         uyg = self.uyg
-        c = uyg.istemci_ekle()
+        sorgu = parse_qs(urlsplit(self.path).query)
+        c = uyg.istemci_ekle(uygulama=sorgu.get("pencere", [""])[0] == "1")
         try:
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")

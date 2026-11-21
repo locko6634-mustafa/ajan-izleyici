@@ -178,6 +178,36 @@ class SunucuTest(y.GeciciTest):
         self.assertTrue(uyg.ac_istegi())
         self.assertEqual(len(cagrilar), 2)
 
+    def test_ac_yalniz_uygulama_penceresini_sayar(self):
+        """Tarayıcı sekmesi (önizleme vb.) bağlıyken kısayol yine pencere açabilmeli."""
+        cagrilar = []
+        uyg = sunucu.Uygulama(self.uyg.depo, self.web, pencere_yok=False, port=self.port)
+        eski = sunucu.pencere.ac
+        sunucu.pencere.ac = lambda port: (cagrilar.append(port), True)[1]
+        self.addCleanup(setattr, sunucu.pencere, "ac", eski)
+        sekme = uyg.istemci_ekle()  # sıradan tarayıcı sekmesi
+        self.assertTrue(uyg.ac_istegi())
+        self.assertEqual(len(cagrilar), 1)
+        uyg._son_ac -= sunucu.AC_KORUMA_SN + 1
+        pencere_istemcisi = uyg.istemci_ekle(uygulama=True)  # uygulama penceresi
+        self.assertFalse(uyg.ac_istegi())
+        self.assertEqual(len(cagrilar), 1)
+        uyg.istemci_sil(pencere_istemcisi)
+        uyg.istemci_sil(sekme)
+
+    def test_sse_pencere_parametresi_uygulama_istemcisi_sayilir(self):
+        import http.client
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        c.request("GET", "/olaylar?pencere=1", headers={"Host": f"127.0.0.1:{self.port}"})
+        r = c.getresponse()
+        r.read1(64)
+        for _ in range(50):
+            if self.uyg.istemci_sayisi(yalniz_uygulama=True) == 1:
+                break
+            time.sleep(0.05)
+        self.assertEqual(self.uyg.istemci_sayisi(yalniz_uygulama=True), 1)
+        c.close()
+
     def test_acilis_ilk_acilis_sayilir(self):
         cagrilar = []
         uyg = sunucu.Uygulama(self.uyg.depo, self.web, pencere_yok=False, port=self.port)

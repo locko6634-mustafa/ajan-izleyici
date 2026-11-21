@@ -38,7 +38,10 @@ export function olaylariDinle({ oturumlar, ajan, adim, baglandi, koptu }) {
 
   function kur() {
     zamanlayici = 0;
-    kaynak = new EventSource("/olaylar");
+    // Sunucunun açtığı uygulama penceresi (?pencere=1) kendini öyle tanıtır; sıradan sekmeler
+    // pencere açma kararında sayılmaz.
+    const pencere = new URLSearchParams(location.search).get("pencere") === "1";
+    kaynak = new EventSource(pencere ? "/olaylar?pencere=1" : "/olaylar");
     kaynak.addEventListener("open", () => {
       bekleme = 1000;
       baglandi();

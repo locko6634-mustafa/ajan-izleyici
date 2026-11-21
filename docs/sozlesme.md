@@ -26,8 +26,8 @@ Tüm JSON UTF-8. Zamanlar ISO 8601 string, süreler milisaniye.
 - `GET /api/oturumlar` → `Oturum[]` (en son etkinlik önce).
 - `GET /api/oturum/<sid>` → `{...Oturum, ajanlar: Ajan[]}` (ajanlar başlangıç sırasına göre).
 - `GET /api/ajan/<sid>/<agentId>` → `{...Ajan, brief: string, sonuc: string|null, adimlar: Adim[]}` (tüm adımlar). İsteğe bağlı `?son=N`: `adimlar` yalnız sondan N tanedir (varsayılan tümü; geçersiz değer yok sayılır).
-- `GET /api/ac` → pencere açık değilse (bağlı SSE istemcisi yoksa) pencereyi açar. `{acildi: bool}`.
-- `GET /api/saglik` → `{ok: true, surum, istemci: <SSE bağlantı sayısı>}`.
+- `GET /api/ac` → açık uygulama penceresi yoksa (SSE bağlantısı `/olaylar?pencere=1` ile gelen istemci yoksa; sıradan tarayıcı sekmeleri sayılmaz) pencereyi açar. Uygulama penceresi `/?pencere=1` adresiyle açılır. `{acildi: bool}`.
+- `GET /api/saglik` → `{ok: true, surum, istemci: <SSE bağlantı sayısı>, pencere: <uygulama penceresi sayısı>}`.
 - `GET /olaylar` → Server-Sent Events. Bağlanınca bir `oturumlar` olayı gönderilir. 15 sn'de bir `: ping` yorumu.
   - `event: oturumlar` · `data: Oturum[]` — liste değiştiğinde.
   - `event: ajan` · `data: Ajan` — bir ajanın durumu/token/adım sayısı değiştiğinde.
