@@ -14,6 +14,21 @@ A lightweight local dashboard that shows [Claude Code](https://claude.com/claude
 - **One small hook.** A `PreToolUse` hook (`hook_skill.py`) fires when a skill named `orkestrasyon-sefi` ("orchestration chief", a personal skill of the author) is invoked. It records the session and opens the dashboard. It prints nothing and always exits 0, so it never enters Claude's context.
 - **Local only.** The server binds to `127.0.0.1` and has no external dependencies at runtime.
 
+```mermaid
+flowchart LR
+    CC[Claude Code] -->|writes transcripts| F[("~/.claude/projects")]
+    CC -->|PreToolUse hook| H[hook_skill.py]
+    H -->|marks session, opens window| S
+    F -->|read only| S[sunucu.py<br/>127.0.0.1:47321]
+    S -->|JSON + Server-Sent Events| UI[Dashboard<br/>cards + 3D scene]
+```
+
+## Agent detail
+
+Click a card to see what one agent was asked to do, the steps it has taken so far and its final report.
+
+![Agent detail panel with model, start time, tool usage count, the assigned task and a timeline of tool calls](docs/screenshots/agent-detail.jpg)
+
 ## Features
 
 - Live list of orchestration sessions and, per session, one card per sub-agent with model, status (running / done / error / stopped), duration, token total and the latest tool calls.
@@ -60,6 +75,22 @@ To have the dashboard open automatically, register the hook in `~/.claude/settin
 
 `py -3 araclar/kisayol.py` creates a desktop shortcut on Windows.
 
+## HTTP API
+
+The dashboard is a thin client over a small local API, so you can also read the data from your own scripts.
+
+| Endpoint | Returns |
+| --- | --- |
+| `GET /api/oturumlar` | all sessions, most recent activity first |
+| `GET /api/oturum/<sid>` | one session with its agents |
+| `GET /api/ajan/<sid>/<agentId>` | one agent: task, result and steps (`?son=N` for the last N steps) |
+| `GET /api/oturum/<sid>/dosyalar` | files touched in the session |
+| `GET /api/oturum/<sid>/kayit` | replay data |
+| `GET /api/saglik` | health check |
+| `GET /olaylar` | Server-Sent Events: `oturumlar`, `ajan`, `adim` |
+
+Field names are Turkish; the types are described in [`docs/sozlesme.md`](docs/sozlesme.md).
+
 ## Tests
 
 ```bash
@@ -72,3 +103,7 @@ py -3 -m unittest discover -s tests -v
 
 - [`docs/sozlesme.md`](docs/sozlesme.md): the server/UI contract (source files read, HTTP and SSE endpoints, data types).
 - [`docs/galaksi-gorsel-sartname.md`](docs/galaksi-gorsel-sartname.md): visual spec for the 3D scene.
+
+## License
+
+[MIT](LICENSE). Vendored code keeps its own license: three.js (MIT) and Inter (SIL OFL 1.1).

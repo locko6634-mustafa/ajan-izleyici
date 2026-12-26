@@ -1,6 +1,6 @@
 # Brief: sunucu sürüm 2 (Sonnet)
 
-Repo `C:/Users/Mustafa/Desktop/ajan-izleyici`. Önce `CLAUDE.md`, sonra `docs/sozlesme.md` dosyasının tamamını (özellikle sondaki "Sürüm 2 ekleri") oku; sözleşme bağlayıcı. Yalnız Python 3.12 stdlib. Dokunabileceğin dosyalar: `sunucu.py`, `izleyici/*.py`, `tests/*.py`. `web/` başka bir ajanda, DOKUNMA. Git commit yok. `~/.claude` altına asla yazma. Süreçleri yalnız kendi başlattığın PID ile durdur, isimle süreç öldürme.
+Repo `ajan-izleyici`. Önce `CLAUDE.md`, sonra `docs/sozlesme.md` dosyasının tamamını (özellikle sondaki "Sürüm 2 ekleri") oku; sözleşme bağlayıcı. Yalnız Python 3.12 stdlib. Dokunabileceğin dosyalar: `sunucu.py`, `izleyici/*.py`, `tests/*.py`. `web/` başka bir ajanda, DOKUNMA. Git commit yok. `~/.claude` altına asla yazma. Süreçleri yalnız kendi başlattığın PID ile durdur, isimle süreç öldürme.
 
 ## Yapılacaklar (sırayla)
 1. **Adım kimliği ve dosya:** `Adim`'e `id` ve `dosya` alanlarını ekle (sözleşme). Okuyucu her adım için kaynağını hatırlasın: `tool_use` satırının ve eşleşen `tool_result` satırının **byte ofsetleri** (`_adim_konum[id] = (tool_use_ofset, tool_result_ofset|None)`). Bellekte çıktı metni tutma.

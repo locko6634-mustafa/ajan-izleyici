@@ -1,6 +1,6 @@
 # Vault Galaksi görsel şartnamesi (ajan-izleyici sahnesi için)
 
-Kaynak: `C:/Users/Mustafa/Desktop/vault-galaksi/` (kurulu kopya `C:/Users/Mustafa/AppData/Local/IkinciBeyin/`, `js/scene/` iki yerde birebir aynı; `diff -rq` ile doğrulandı). Satır numaraları vault-galaksi deposundaki dosyalara göredir. İnceleme salt okunurdur; Galaksi'de hiçbir şey değiştirilmedi.
+Kaynak: `vault-galaksi/` (kurulu kopya `%LOCALAPPDATA%/IkinciBeyin/`, `js/scene/` iki yerde birebir aynı; `diff -rq` ile doğrulandı). Satır numaraları vault-galaksi deposundaki dosyalara göredir. İnceleme salt okunurdur; Galaksi'de hiçbir şey değiştirilmedi.
 
 ## 0. Özet: bu sahne neden "kaliteli" görünüyor
 
@@ -257,7 +257,7 @@ Mevcut kural korunur: yalnız `calisiyor`, reduced-motion değilse, ajan başın
 - `setData` muadili `sahneAjanlar`: geometri yeniden kurulurken eskiler `dispose()`; tek ajan güncellemesinde (`sahneAjan`) tampon yerinde güncellenir, yeniden kurulmaz.
 
 ### 10.9 three.js'i bağımlılıksız `web/vendor/` altına alma (Windows)
-Kaynak: `C:/Users/Mustafa/AppData/Local/IkinciBeyin/node_modules/three/` (0.187.0).
+Kaynak: `%LOCALAPPDATA%/IkinciBeyin/node_modules/three/` (0.187.0).
 ```
 web/vendor/three/three.module.js   ← build/three.module.js   (658 KB)
 web/vendor/three/three.core.js     ← build/three.core.js     (1.47 MB; three.module.js bunu './three.core.js' ile içe aktarır, ikisi aynı klasörde olmalı)

@@ -1,9 +1,9 @@
 # Brief: arayüz (Opus)
 
-Repo `C:/Users/Mustafa/Desktop/ajan-izleyici`. Önce `CLAUDE.md` ve `docs/sozlesme.md` (bağlayıcı veri sözleşmesi) dosyalarını oku. Sunucu (`sunucu.py`, `izleyici/`) hazır ve test edilmiş; ona dokunma, yalnız `web/` altında çalış. Git commit yapma. Tasarım işi: başlamadan `frontend-standartlari` ve `frontend-design` skill'lerini Skill aracıyla yükle ve uygula.
+Repo `ajan-izleyici`. Önce `CLAUDE.md` ve `docs/sozlesme.md` (bağlayıcı veri sözleşmesi) dosyalarını oku. Sunucu (`sunucu.py`, `izleyici/`) hazır ve test edilmiş; ona dokunma, yalnız `web/` altında çalış. Git commit yapma. Tasarım işi: başlamadan `frontend-standartlari` ve `frontend-design` skill'lerini Skill aracıyla yükle ve uygula.
 
 ## Ne için
-Mustafa, Claude Code'da "orkestrasyon şefi" çalışırken alt ajanların ne yaptığını görmek istiyor: hangi model, hangi görev, şu an ne yapıyor, kaç token harcadı, bitti mi. Kişisel, yerel bir araç; tek kullanıcı. Kardeş uygulaması "Vault Galaksi" (`C:/Users/Mustafa/Desktop/vault-galaksi/`, özellikle `css/tokens.css`, `css/hud.css`) ile aynı aileden görünmeli: siyah uzay, cam HUD paneller, ince beyaz çizgiler, Inter. Mustafa açıkça "çok sade olmasın, Vault Galaksi gibi biraz şaşalı dursun, göze hoş gelsin" dedi. Ama bilgisayarı yormamalı.
+Mustafa, Claude Code'da "orkestrasyon şefi" çalışırken alt ajanların ne yaptığını görmek istiyor: hangi model, hangi görev, şu an ne yapıyor, kaç token harcadı, bitti mi. Kişisel, yerel bir araç; tek kullanıcı. Kardeş uygulaması "Vault Galaksi" (`vault-galaksi/`, özellikle `css/tokens.css`, `css/hud.css`) ile aynı aileden görünmeli: siyah uzay, cam HUD paneller, ince beyaz çizgiler, Inter. Mustafa açıkça "çok sade olmasın, Vault Galaksi gibi biraz şaşalı dursun, göze hoş gelsin" dedi. Ama bilgisayarı yormamalı.
 
 ## Verilmiş kararlar (değiştirme)
 - **Hep koyu tema.** Normal pencere (Chromium `--app` penceresi, ~1360×860; 1024 genişliğe kadar düzgün kalmalı, 900 altı tek sütun yeterli).

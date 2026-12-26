@@ -14,7 +14,7 @@ from pathlib import Path
 SLUG = "C--Users-Mustafa-Desktop-Ajan-Izleyici"
 GECMIS_SLUG = "C--Users-Mustafa-Desktop-Randevu-Paneli"
 DEPO_KOKU = Path(__file__).resolve().parent.parent  # gerçekçi Read çıktısı için bu deponun dosyaları
-PROJE = "C:/Users/Mustafa/Desktop/ajan-izleyici"
+PROJE = "C:/Users/demo/Desktop/ajan-izleyici"
 SEF_MODEL = "claude-opus-5-5"
 
 Ozellik = namedtuple("Ozellik", "tur aciklama model son gecikme adim_sayisi bekle brief", defaults=((), None))
@@ -267,7 +267,7 @@ class _Sef:
     def _yaz(self, tip, mesaj, yan=False, ek=None):
         d = {"parentUuid": self.parent, "isSidechain": yan, "type": tip, "message": mesaj,
              "uuid": str(uuid.uuid4()), "timestamp": _iso(), "sessionId": self.sid,
-             "cwd": "C:/Users/Mustafa/Desktop", "userType": "external"}
+             "cwd": "C:/Users/demo/Desktop", "userType": "external"}
         if ek:
             d.update(ek)
         if not yan:
@@ -509,7 +509,7 @@ class Demo:
         self._isaretle(self.sid, self.kok / SLUG / f"{self.sid}.jsonl", time.time())
 
     def _isaretle(self, sid, transcript, t):
-        kayit = {"session_id": sid, "zaman": _iso(t), "cwd": "C:/Users/Mustafa/Desktop",
+        kayit = {"session_id": sid, "zaman": _iso(t), "cwd": "C:/Users/demo/Desktop",
                  "transcript_path": str(transcript), "skill": "orkestrasyon-sefi"}
         with open(self.isaret_dosyasi, "a", encoding="utf-8") as f:
             f.write(json.dumps(kayit, ensure_ascii=False) + "\n")

@@ -1,6 +1,6 @@
 # Brief: veri katmanı, sunucu ve hook (Sonnet)
 
-Repo: `C:/Users/Mustafa/Desktop/ajan-izleyici`. Önce `CLAUDE.md` ve `docs/sozlesme.md` dosyalarını baştan sona oku; sözleşme bağlayıcıdır. Yalnız Python 3.12 stdlib. Windows, `py -3`. `web/` klasörüne DOKUNMA (arayüzü başka ajan yazacak). Git commit yapma.
+Repo: `ajan-izleyici`. Önce `CLAUDE.md` ve `docs/sozlesme.md` dosyalarını baştan sona oku; sözleşme bağlayıcıdır. Yalnız Python 3.12 stdlib. Windows, `py -3`. `web/` klasörüne DOKUNMA (arayüzü başka ajan yazacak). Git commit yapma.
 
 ## Yazılacak dosyalar
 1. `izleyici/__init__.py`, `izleyici/okuyucu.py`: tek ajan için meta + jsonl okuyucu.
