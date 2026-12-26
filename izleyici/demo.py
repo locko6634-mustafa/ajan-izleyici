@@ -510,7 +510,7 @@ class Demo:
 
     def _isaretle(self, sid, transcript, t):
         kayit = {"session_id": sid, "zaman": _iso(t), "cwd": "C:/Users/demo/Desktop",
-                 "transcript_path": str(transcript), "skill": "orkestrasyon-sefi"}
+                 "transcript_path": str(transcript), "skill": "crew-chief"}
         with open(self.isaret_dosyasi, "a", encoding="utf-8") as f:
             f.write(json.dumps(kayit, ensure_ascii=False) + "\n")
 

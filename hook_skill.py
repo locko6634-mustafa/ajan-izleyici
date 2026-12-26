@@ -121,7 +121,8 @@ def main():
         ad = tool_input.get("skill") or tool_input.get("name")
     if not ad:
         ad = json.dumps(tool_input, ensure_ascii=False)
-    if "orkestrasyon-sefi" not in str(ad).lower():
+    # "playbook:crew-chief" de eşleşir; ikincisi skill'in eski adıdır
+    if not any(s in str(ad).lower() for s in ("crew-chief", "orkestrasyon-sefi")):
         return
     try:
         _isaretle(veri, ad, tool_input)

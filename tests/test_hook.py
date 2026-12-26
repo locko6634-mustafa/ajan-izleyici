@@ -34,36 +34,40 @@ class HookTest(y.GeciciTest):
         self.assertFalse((self.tmp / "veri").exists())
 
     def test_orkestrasyon_isaretler_tekrar_eklemez(self):
-        p = self.calistir(self.olay("orkestrasyon-sefi"))
+        p = self.calistir(self.olay("crew-chief"))
         self.assertEqual((p.returncode, p.stdout, p.stderr), (0, b"", b""))
         kayitlar = self.isaret()
         self.assertEqual(len(kayitlar), 1)
         k = kayitlar[0]
         self.assertEqual(k["session_id"], "s-1")
-        self.assertEqual(k["skill"], "orkestrasyon-sefi")
+        self.assertEqual(k["skill"], "crew-chief")
         self.assertEqual(k["cwd"], "C:/x")
         self.assertEqual(k["transcript_path"], "C:/x/s-1.jsonl")
         self.assertIn("zaman", k)
-        self.calistir(self.olay("orkestrasyon-sefi"))
+        self.calistir(self.olay("crew-chief"))
         self.assertEqual(len(self.isaret()), 1)
-        self.calistir(self.olay("orkestrasyon-sefi", sid="s-2"))
+        self.calistir(self.olay("crew-chief", sid="s-2"))
         self.assertEqual(len(self.isaret()), 2)
 
     def test_name_anahtari_ve_ad_gecen_metin(self):
-        self.calistir(self.olay("plugin:orkestrasyon-sefi", anahtar="name"))
+        self.calistir(self.olay("playbook:crew-chief", anahtar="name"))
+        self.assertEqual(len(self.isaret()), 1)
+
+    def test_eski_ad_da_isaretlenir(self):
+        self.calistir(self.olay("orkestrasyon-sefi"))
         self.assertEqual(len(self.isaret()), 1)
 
     def test_anahtar_gunlugu_icerik_yazmaz(self):
-        self.calistir(self.olay("orkestrasyon-sefi"))
+        self.calistir(self.olay("crew-chief"))
         g = (self.tmp / "veri" / "hook-anahtarlar.log").read_text(encoding="utf-8")
         self.assertIn("skill", g)
         self.assertIn("args", g)
-        self.assertIn("orkestrasyon-sefi", g)
+        self.assertIn("crew-chief", g)
         self.assertNotIn("gizli icerik", g)
 
     def test_gunluk_50_satirda_durur(self):
         for i in range(53):
-            self.calistir(self.olay("orkestrasyon-sefi", sid=f"s-{i}"))
+            self.calistir(self.olay("crew-chief", sid=f"s-{i}"))
         g = (self.tmp / "veri" / "hook-anahtarlar.log").read_text(encoding="utf-8")
         self.assertEqual(len(g.splitlines()), 50)
         self.assertEqual(len(self.isaret()), 53)

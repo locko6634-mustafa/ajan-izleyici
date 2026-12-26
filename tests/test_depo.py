@@ -28,7 +28,7 @@ class DepoTest(y.GeciciTest):
         return Depo(self.kok, self.isaret)
 
     def isaretle(self, sid, **ek):
-        k = {"session_id": sid, "zaman": y.iso(), "cwd": "c", "transcript_path": "", "skill": "orkestrasyon-sefi"}
+        k = {"session_id": sid, "zaman": y.iso(), "cwd": "c", "transcript_path": "", "skill": "crew-chief"}
         k.update(ek)
         y.yaz(self.isaret, [json.dumps(k)])
 

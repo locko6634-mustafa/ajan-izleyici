@@ -11,7 +11,7 @@ A lightweight local dashboard that shows [Claude Code](https://claude.com/claude
 ## How it works
 
 - **No cost, no instrumentation.** Claude Code already writes sub-agent metadata and transcripts to `~/.claude/projects/`. The server only **reads** those files (it never writes to them) and streams changes to the browser over Server-Sent Events.
-- **One small hook.** A `PreToolUse` hook (`hook_skill.py`) fires when a skill named `orkestrasyon-sefi` ("orchestration chief", a personal skill of the author) is invoked. It records the session and opens the dashboard. It prints nothing and always exits 0, so it never enters Claude's context.
+- **One small hook.** A `PreToolUse` hook (`hook_skill.py`) fires when the `crew-chief` skill from [Agent Playbook](https://github.com/locko6634-mustafa/agent-playbook) is invoked. It records the session and opens the dashboard. It prints nothing and always exits 0, so it never enters Claude's context.
 - **Local only.** The server binds to `127.0.0.1` and has no external dependencies at runtime.
 
 ```mermaid
@@ -71,7 +71,7 @@ Options: `--port` (default `47321`), `--projeler` (Claude Code projects folder, 
 
 ### Connect it to Claude Code (optional)
 
-To have the dashboard open automatically, register the hook in `~/.claude/settings.json`: event `PreToolUse`, matcher `Skill`, `async: true`, command `pythonw <path-to-repo>/hook_skill.py`. Note that the hook only reacts to a skill whose name contains `orkestrasyon-sefi`; adjust the check in `hook_skill.py` for your own skill name. You can also just start the server by hand, as above.
+To have the dashboard open automatically, register the hook in `~/.claude/settings.json`: event `PreToolUse`, matcher `Skill`, `async: true`, command `pythonw <path-to-repo>/hook_skill.py`. Note that the hook only reacts to a skill whose name contains `crew-chief`; adjust the check in `hook_skill.py` for your own skill name. You can also just start the server by hand, as above.
 
 `py -3 araclar/kisayol.py` creates a desktop shortcut on Windows.
 
